@@ -1,0 +1,5 @@
+model,cost_coefficient_b,p_value_cost,votes_change_if_cost_doubles_pct,R2
+cost only,0.11,0.001,7.925,0.055
+category only,,,,0.091
+district only,,,,0.238
+cost + category + district,0.114,0.001,8.202,0.337
