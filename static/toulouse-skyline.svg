@@ -1,104 +1,95 @@
 <svg viewBox="0 0 1000 220" preserveAspectRatio="xMaxYMax slice" xmlns="http://www.w3.org/2000/svg">
-  <!-- Distant soft Toulouse skyline roofs (flat blush-terracotta depth, no gradients) -->
+  <!-- Distant soft Toulouse skyline roofs (kept low on left for clean text clearance) -->
   <path fill="#E7B9AC" d="
-    M0,220 L0,194 L46,194 L46,184 L88,184 L88,192 L162,192 L162,180 L218,180 L218,192
-    L310,192 L310,182 L370,182 L370,190 L460,190 L460,178 L530,178 L530,188
-    L910,188 L910,176 L960,176 L960,186 L1000,186 L1000,220 Z"/>
+    M0,220 L0,198 L62,198 L62,190 L128,190 L128,196 L218,196 L218,188 L294,188 L294,195
+    L392,195 L392,188 L472,188 L472,180 L535,180 L535,186
+    L910,186 L910,174 L960,174 L960,184 L1000,184 L1000,220 Z"/>
 
-  <!-- Left background: Saint-Nicolas brick bell tower (as in the postcard) + low Toulouse riverfront -->
+  <!-- Low Garonne quay on the left rising into Saint-Nicolas bell tower (true postcard position, left of La Grave) -->
   <path fill="#CF7D6B" d="
-    M0,220 L0,198 L36,198 L36,190 L76,190 L76,198 L112,198
-    L112,174 L120,174 L120,158 L126,158 L126,144 L132,144 L138,124 L144,144 L150,144 L150,158 L156,158 L156,174 L164,174
-    L164,192 L226,192 L226,184 L288,184 L288,194 L378,194 L378,188 L452,188
-    L452,168 L560,168 L560,162 L944,162 L944,182 L1000,182 L1000,220 Z"/>
+    M0,220 L0,202 L48,202 L48,196 L114,196 L114,202 L200,202 L200,194 L274,194 L274,200
+    L372,200 L372,192 L456,192 L456,184 L518,184 L518,176 L556,176
+    L556,154 L562,154 L562,138 L568,138 L568,124 L574,124 L580,104 L586,124 L592,124 L592,138 L598,138 L598,154 L604,154 L604,172
+    L630,172 L630,162 L948,162 L948,182 L1000,182 L1000,220 Z"/>
   <!-- Tiny lancet arch slits in Saint-Nicolas octagonal bell tower -->
-  <rect x="131" y="148" width="4" height="9" rx="2" fill="#F4DBD4"/>
-  <rect x="141" y="148" width="4" height="9" rx="2" fill="#F4DBD4"/>
-  <rect x="128" y="162" width="4" height="10" rx="2" fill="#F4DBD4"/>
-  <rect x="136" y="162" width="4" height="10" rx="2" fill="#F4DBD4"/>
-  <rect x="144" y="162" width="4" height="10" rx="2" fill="#F4DBD4"/>
+  <rect x="573" y="128" width="4" height="9" rx="2" fill="#F4DBD4"/>
+  <rect x="583" y="128" width="4" height="9" rx="2" fill="#F4DBD4"/>
+  <rect x="570" y="142" width="4" height="10" rx="2" fill="#F4DBD4"/>
+  <rect x="578" y="142" width="4" height="10" rx="2" fill="#F4DBD4"/>
+  <rect x="586" y="142" width="4" height="10" rx="2" fill="#F4DBD4"/>
 
   <!-- Main Hôpital de la Grave riverfront façade (long pitched terracotta roof & wall) -->
   <path fill="#C66E5B" d="
-    M548,220 L548,162 L560,152 L932,152 L944,162 L944,220 Z"/>
+    M612,220 L612,162 L624,152 L936,152 L948,162 L948,220 Z"/>
 
-  <!-- DÔME DE LA GRAVE — exact measured architectural proportions (centered at x = 770) -->
-  <!-- 1. Brick Drum (width 114px: 713..827, height 56px: 100..156) -->
-  <rect x="713" y="100" width="114" height="56" fill="#C66E5B"/>
+  <!-- DÔME DE LA GRAVE — exact measured architectural proportions (centered at x = 790) -->
+  <!-- 1. Brick Drum (width 114px: 733..847, height 56px: 100..156) -->
+  <rect x="733" y="100" width="114" height="56" fill="#C66E5B"/>
   <!-- Pilaster shading strips on drum -->
-  <rect x="738" y="102" width="5" height="52" fill="#B55D4B"/>
-  <rect x="797" y="102" width="5" height="52" fill="#B55D4B"/>
-  <!-- Classical projecting cornice ring (y = 92..101, width 124px: 708..832) -->
-  <rect x="708" y="94" width="124" height="6" rx="1" fill="#B55D4B"/>
-  <rect x="711" y="90" width="118" height="4" fill="#C66E5B"/>
+  <rect x="758" y="102" width="5" height="52" fill="#B55D4B"/>
+  <rect x="817" y="102" width="5" height="52" fill="#B55D4B"/>
+  <!-- Classical projecting cornice ring (y = 90..100, width 124px: 728..852) -->
+  <rect x="728" y="94" width="124" height="6" rx="1" fill="#B55D4B"/>
+  <rect x="731" y="90" width="118" height="4" fill="#C66E5B"/>
 
-  <!-- 2. Three tall, stately arched drum windows (exact proportion from photo) -->
-  <path fill="#F4DBD4" d="M762,148 L762,114 A8,8 0 0 1 778,114 L778,148 Z"/>
-  <path fill="#F4DBD4" d="M723,146 L723,116 A5.5,6 0 0 1 734,116 L734,146 Z"/>
-  <path fill="#F4DBD4" d="M806,146 L806,116 A5.5,6 0 0 1 817,116 L817,146 Z"/>
+  <!-- 2. Three tall, stately arched drum windows -->
+  <path fill="#F4DBD4" d="M782,148 L782,114 A8,8 0 0 1 798,114 L798,148 Z"/>
+  <path fill="#F4DBD4" d="M743,146 L743,116 A5.5,6 0 0 1 754,116 L754,146 Z"/>
+  <path fill="#F4DBD4" d="M826,146 L826,116 A5.5,6 0 0 1 837,116 L837,146 Z"/>
 
-  <!-- 3. Tall copper cupola dome (width 114px: 713..827, height 66px: 26..92 — graceful parabolic curve) -->
+  <!-- 3. Tall copper cupola dome (width 114px: 733..847, height 62px: 28..90) -->
   <path fill="#5E737B" d="
-    M713,90
-    C713,56 732,33 756,28
-    L784,28
-    C808,33 827,56 827,90 Z"/>
+    M733,90
+    C733,56 752,33 776,28
+    L804,28
+    C828,33 847,56 847,90 Z"/>
   <!-- Architectural copper dome ribs -->
   <path fill="none" stroke="#475A61" stroke-width="1.4" d="
-    M770,28 L770,90
-    M759,29 C745,42 736,64 735,90
-    M781,29 C795,42 804,64 805,90
-    M751,31 C732,45 722,66 721,90
-    M789,31 C808,45 818,66 819,90"/>
+    M790,28 L790,90
+    M779,29 C765,42 756,64 755,90
+    M801,29 C815,42 824,64 825,90
+    M771,31 C752,45 742,66 741,90
+    M809,31 C828,45 838,66 839,90"/>
 
-  <!-- 4. Lantern balustrade, colonnade, cupola cap, and slender cross spire (y = 2..30) -->
-  <!-- Balustrade collar -->
-  <rect x="752" y="25" width="36" height="4" rx="1" fill="#475A61"/>
-  <!-- Tall slender lantern body -->
-  <rect x="759" y="13" width="22" height="12" fill="#C66E5B"/>
-  <!-- 3 slender lantern window openings -->
-  <rect x="762" y="15" width="4" height="9" rx="1" fill="#F4DBD4"/>
-  <rect x="768" y="15" width="4" height="9" rx="1" fill="#F4DBD4"/>
-  <rect x="774" y="15" width="4" height="9" rx="1" fill="#F4DBD4"/>
-  <!-- Lantern cornice + mini-dome cap -->
-  <rect x="756" y="11" width="28" height="2.5" rx="0.5" fill="#475A61"/>
-  <path fill="#5E737B" d="M759,11 C759,5 764,4 770,4 C776,4 781,5 781,11 Z"/>
-  <!-- Slender cross spire -->
-  <rect x="769.2" y="0" width="1.6" height="5" fill="#475A61"/>
-  <rect x="767" y="1.5" width="6" height="1.2" fill="#475A61"/>
+  <!-- 4. Lantern balustrade, colonnade, cupola cap, and slender cross spire -->
+  <rect x="772" y="25" width="36" height="4" rx="1" fill="#475A61"/>
+  <rect x="779" y="13" width="22" height="12" fill="#C66E5B"/>
+  <rect x="782" y="15" width="4" height="9" rx="1" fill="#F4DBD4"/>
+  <rect x="788" y="15" width="4" height="9" rx="1" fill="#F4DBD4"/>
+  <rect x="794" y="15" width="4" height="9" rx="1" fill="#F4DBD4"/>
+  <rect x="776" y="11" width="28" height="2.5" rx="0.5" fill="#475A61"/>
+  <path fill="#5E737B" d="M779,11 C779,5 784,4 790,4 C796,4 801,5 801,11 Z"/>
+  <rect x="789.2" y="0" width="1.6" height="5" fill="#475A61"/>
+  <rect x="787" y="1.5" width="6" height="1.2" fill="#475A61"/>
 
   <!-- Subtle regular riverfront façade windows along Hôpital de la Grave -->
   <g fill="#F4DBD4" opacity="0.72">
-    <rect x="572" y="172" width="6" height="10" rx="1"/>
-    <rect x="596" y="172" width="6" height="10" rx="1"/>
-    <rect x="620" y="172" width="6" height="10" rx="1"/>
-    <rect x="644" y="172" width="6" height="10" rx="1"/>
-    <rect x="668" y="172" width="6" height="10" rx="1"/>
-    <rect x="692" y="172" width="6" height="10" rx="1"/>
-    <rect x="716" y="172" width="6" height="10" rx="1"/>
-    <rect x="740" y="172" width="6" height="10" rx="1"/>
-    <rect x="764" y="172" width="6" height="10" rx="1"/>
-    <rect x="788" y="172" width="6" height="10" rx="1"/>
-    <rect x="812" y="172" width="6" height="10" rx="1"/>
-    <rect x="836" y="172" width="6" height="10" rx="1"/>
-    <rect x="860" y="172" width="6" height="10" rx="1"/>
-    <rect x="884" y="172" width="6" height="10" rx="1"/>
-    <rect x="908" y="172" width="6" height="10" rx="1"/>
-    <rect x="572" y="192" width="6" height="12" rx="1"/>
-    <rect x="596" y="192" width="6" height="12" rx="1"/>
-    <rect x="620" y="192" width="6" height="12" rx="1"/>
-    <rect x="644" y="192" width="6" height="12" rx="1"/>
-    <rect x="668" y="192" width="6" height="12" rx="1"/>
-    <rect x="692" y="192" width="6" height="12" rx="1"/>
-    <rect x="716" y="192" width="6" height="12" rx="1"/>
-    <rect x="740" y="192" width="6" height="12" rx="1"/>
-    <rect x="764" y="192" width="6" height="12" rx="1"/>
-    <rect x="788" y="192" width="6" height="12" rx="1"/>
-    <rect x="812" y="192" width="6" height="12" rx="1"/>
-    <rect x="836" y="192" width="6" height="12" rx="1"/>
-    <rect x="860" y="192" width="6" height="12" rx="1"/>
-    <rect x="884" y="192" width="6" height="12" rx="1"/>
-    <rect x="908" y="192" width="6" height="12" rx="1"/>
+    <rect x="632" y="172" width="6" height="10" rx="1"/>
+    <rect x="656" y="172" width="6" height="10" rx="1"/>
+    <rect x="680" y="172" width="6" height="10" rx="1"/>
+    <rect x="704" y="172" width="6" height="10" rx="1"/>
+    <rect x="728" y="172" width="6" height="10" rx="1"/>
+    <rect x="752" y="172" width="6" height="10" rx="1"/>
+    <rect x="776" y="172" width="6" height="10" rx="1"/>
+    <rect x="800" y="172" width="6" height="10" rx="1"/>
+    <rect x="824" y="172" width="6" height="10" rx="1"/>
+    <rect x="848" y="172" width="6" height="10" rx="1"/>
+    <rect x="872" y="172" width="6" height="10" rx="1"/>
+    <rect x="896" y="172" width="6" height="10" rx="1"/>
+    <rect x="920" y="172" width="6" height="10" rx="1"/>
+    <rect x="632" y="192" width="6" height="12" rx="1"/>
+    <rect x="656" y="192" width="6" height="12" rx="1"/>
+    <rect x="680" y="192" width="6" height="12" rx="1"/>
+    <rect x="704" y="192" width="6" height="12" rx="1"/>
+    <rect x="728" y="192" width="6" height="12" rx="1"/>
+    <rect x="752" y="192" width="6" height="12" rx="1"/>
+    <rect x="776" y="192" width="6" height="12" rx="1"/>
+    <rect x="800" y="192" width="6" height="12" rx="1"/>
+    <rect x="824" y="192" width="6" height="12" rx="1"/>
+    <rect x="848" y="192" width="6" height="12" rx="1"/>
+    <rect x="872" y="192" width="6" height="12" rx="1"/>
+    <rect x="896" y="192" width="6" height="12" rx="1"/>
+    <rect x="920" y="192" width="6" height="12" rx="1"/>
   </g>
   <!-- Calm Garonne river band at the very bottom -->
   <rect x="0" y="212" width="1000" height="8" fill="#5E737B" opacity="0.42"/>

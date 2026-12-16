@@ -94,6 +94,35 @@ h2 {{ margin-top: 2.25rem !important; margin-bottom: 0.4rem !important; }}
 [data-testid='stMetric'] {{
     background: {CARD};
     box-shadow: 0 2px 6px rgba(36, 29, 26, 0.04);
+    text-align: center;
+}}
+[data-testid='stMetric'] > div {{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}}
+[data-testid='stMetricLabel'] {{
+    width: 100% !important;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 0.25rem;
+}}
+[data-testid='stMetricLabel'] [data-testid='stMarkdownContainer'],
+[data-testid='stMetricLabel'] p {{
+    width: auto !important;
+    text-align: center !important;
+}}
+[data-testid='stMetricValue'],
+[data-testid='stMetricValue'] > div {{
+    width: 100% !important;
+    justify-content: center !important;
+    text-align: center !important;
+}}
+[data-testid='stMetricDelta'] {{
+    justify-content: center !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
 }}
 [data-testid='stMetricValue'] {{
     font-variant-numeric: tabular-nums;
@@ -116,13 +145,13 @@ h2 {{ margin-top: 2.25rem !important; margin-bottom: 0.4rem !important; }}
     position: relative;
 }}
 .chapter-hero.has-skyline {{
-    padding: 2.35rem 2.35rem 3.25rem;
-    min-height: 290px;
+    padding: 2.35rem 2.35rem 4.15rem;
+    min-height: 295px;
 }}
 .chapter-hero.has-skyline .hero-copy {{
     position: relative;
     z-index: 2;
-    max-width: 56%;
+    max-width: 53%;
 }}
 .chapter-hero h1 {{
     font-family: 'Young Serif', Georgia, serif;
@@ -156,11 +185,17 @@ h2 {{ margin-top: 2.25rem !important; margin-bottom: 0.4rem !important; }}
     background: url('data:image/svg+xml;base64,{SKYLINE_B64}') right bottom / 100% 215px no-repeat;
 }}
 .app-footer {{
-    margin-top: 2.25rem;
+    margin: 2.25rem auto 0;
     padding-top: 1rem;
+    max-width: 68ch;
+    text-align: center;
     font-size: 0.875rem;
     color: {MUTED};
     line-height: 1.5;
+}}
+/* Mobile app bottom tab bar (hidden on desktop; pinned to viewport bottom on mobile) */
+.st-key-mobile_bottom_nav {{
+    display: none !important;
 }}
 .bricks {{
     display: flex;
@@ -186,14 +221,127 @@ button:focus-visible, [role='radio']:focus-visible, input:focus-visible {{
     outline-offset: 2px;
 }}
 @media (max-width: 760px) {{
-    .chapter-hero {{ padding: 1.5rem 1.35rem 1.35rem; border-radius: 16px; }}
-    .chapter-hero.has-skyline {{ padding: 1.5rem 1.35rem 0; min-height: auto; }}
+    .chapter-hero {{
+        padding: 1.5rem 1.25rem 1.4rem;
+        border-radius: 16px;
+        text-align: center;
+    }}
+    .chapter-hero h1,
+    .chapter-hero p.hero-lede {{
+        margin-left: auto;
+        margin-right: auto;
+    }}
+    .chapter-hero.has-skyline {{ padding: 1.5rem 1.25rem 0; min-height: auto; }}
     .chapter-hero.has-skyline .hero-copy {{ max-width: 100%; }}
     .chapter-hero .skyline-wrap {{
         position: relative;
-        margin: 0.75rem -1.35rem 0;
-        height: 128px;
-        background-size: auto 128px;
+        margin: 0.85rem -1.25rem 0;
+        height: 118px;
+        background-position: right bottom;
+        background-size: auto 118px;
+    }}
+    [data-testid='stMainBlockContainer'] {{
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+        padding-bottom: 6.25rem !important;
+    }}
+    [data-testid='stElementContainer']:has([data-testid='stButtonGroup']),
+    [data-testid='stElementContainer']:has([data-testid='stButtonGroup']) > div {{
+        width: 100% !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+    }}
+    [data-testid='stElementContainer']:has([data-testid='stButtonGroup']) [data-testid='stWidgetLabel'] {{
+        justify-content: center !important;
+        text-align: center !important;
+        width: 100% !important;
+    }}
+    [data-testid='stElementContainer']:has([data-testid='stButtonGroup']) [data-testid='stWidgetLabel'] p {{
+        text-align: center !important;
+    }}
+    [data-testid='stButtonGroup'] {{
+        width: fit-content !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+    }}
+    [data-testid='stButtonGroup'] [role='radiogroup'] {{
+        justify-content: center !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+    }}
+    .st-key-mobile_bottom_nav {{
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        align-items: stretch !important;
+        justify-content: space-between !important;
+        gap: 0.25rem !important;
+        position: fixed !important;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 99999;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0.4rem 0.5rem calc(0.45rem + env(safe-area-inset-bottom, 0px)) !important;
+        background: rgba(250, 246, 240, 0.95) !important;
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border-top: 1px solid {BORDER} !important;
+        box-shadow: 0 -4px 18px rgba(36, 29, 26, 0.08);
+    }}
+    .st-key-mobile_bottom_nav > * {{
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        width: auto !important;
+    }}
+    .st-key-mobile_bottom_nav [data-testid='stButton'] {{
+        width: 100% !important;
+    }}
+    .st-key-mobile_bottom_nav button {{
+        width: 100% !important;
+        min-height: 54px !important;
+        padding: 0.32rem 0.1rem !important;
+        border-radius: 12px !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: transparent !important;
+        color: {MUTED} !important;
+    }}
+    .st-key-mobile_bottom_nav button span[data-has-shortcut] {{
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 2px !important;
+        width: 100% !important;
+    }}
+    .st-key-mobile_bottom_nav button[data-testid='stBaseButton-primary'] {{
+        background: {SWIPE_BG} !important;
+        color: #8E2A16 !important;
+    }}
+    .st-key-mobile_bottom_nav button[data-testid='stBaseButton-primary'] p {{
+        font-weight: 700 !important;
+        color: #8E2A16 !important;
+    }}
+    .st-key-mobile_bottom_nav button [data-testid='stIconMaterial'] {{
+        font-size: 1.25rem !important;
+        line-height: 1 !important;
+        margin: 0 !important;
+    }}
+    .st-key-mobile_bottom_nav button [data-testid='stMarkdownContainer'] {{
+        width: auto !important;
+        max-width: 100% !important;
+    }}
+    .st-key-mobile_bottom_nav button [data-testid='stMarkdownContainer'] p {{
+        font-size: 0.68rem !important;
+        line-height: 1.15 !important;
+        margin: 0 !important;
+        white-space: nowrap !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        max-width: none !important;
     }}
 }}
 @media (prefers-reduced-motion: reduce) {{
@@ -219,16 +367,16 @@ def chapter_hero(title_html: str, lede: str, bg_tint: str, skyline: bool = False
 # ---------------- Shared Plotly template ----------------
 pio.templates["toulouse"] = go.layout.Template(
     layout=dict(
-        font=dict(family="Figtree, sans-serif", size=14, color=TEXT),
-        title=dict(font=dict(family="Young Serif, Georgia, serif", size=19, color=TEXT), x=0),
+        font=dict(family="Figtree, sans-serif", size=13, color=TEXT),
+        title=dict(font=dict(family="Young Serif, Georgia, serif", size=17, color=TEXT), x=0, y=0.98),
         colorway=[OCHRE],
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        xaxis=dict(showgrid=False, linecolor=LINE, ticks="outside", tickcolor=LINE),
-        yaxis=dict(gridcolor=GRID, zeroline=False),
-        legend=dict(title=dict(text=""), orientation="h", y=-0.24, x=0),
+        xaxis=dict(showgrid=False, linecolor=LINE, ticks="outside", tickcolor=LINE, automargin=True),
+        yaxis=dict(gridcolor=GRID, zeroline=False, automargin=True),
+        legend=dict(title=dict(text=""), orientation="h", y=1.02, yanchor="bottom", x=0, xanchor="left"),
         hoverlabel=dict(bgcolor=CARD, bordercolor=LINE, font=dict(family="Figtree, sans-serif", color=TEXT)),
-        margin=dict(t=52, l=8, r=12, b=12),
+        margin=dict(t=76, l=8, r=16, b=32),
         bargap=0.28,
     )
 )
@@ -383,6 +531,12 @@ CHAPTER_SUBTITLES = {
     "The current rule": "Why the current rule isn’t fair",
     "Our proposal": "€400k per district, leftovers citywide",
 }
+MOBILE_NAV_TABS = [
+    ("Overview", ":material/home:"),
+    ("Cost & votes", ":material/bar_chart:"),
+    ("Current rule", ":material/balance:"),
+    ("Proposal", ":material/verified:"),
+]
 
 if "chapter" not in st.session_state or st.session_state.chapter not in CHAPTERS:
     st.session_state.chapter = CHAPTERS[0]
@@ -418,9 +572,10 @@ with st.sidebar:
 
 
 def chapter_nav() -> None:
-    """Clean bottom navigation bar with Back, Next, and editorial footer."""
+    """Clean bottom navigation bar with Back, Next, editorial footer, and mobile app tab bar."""
     st.space("medium")
-    with st.container(horizontal=True, horizontal_alignment="distribute"):
+    align = "center" if idx == 0 else "distribute"
+    with st.container(horizontal=True, horizontal_alignment=align):
         if idx > 0:
             st.button(
                 CHAPTERS[idx - 1],
@@ -428,8 +583,6 @@ def chapter_nav() -> None:
                 args=(idx - 1,),
                 icon=":material/arrow_back:",
             )
-        else:
-            st.space("small")
 
         if idx < len(CHAPTERS) - 1:
             st.button(
@@ -455,6 +608,17 @@ def chapter_nav() -> None:
         "Nguyen Hoang Nhan Le, and Gloria Cera."
         "</footer>"
     )
+    with st.container(key="mobile_bottom_nav", horizontal=True):
+        for i, (short_label, icon) in enumerate(MOBILE_NAV_TABS):
+            st.button(
+                short_label,
+                icon=icon,
+                key=f"mnav_{i}",
+                type="primary" if i == idx else "secondary",
+                on_click=go_to,
+                args=(i,),
+                width="stretch",
+            )
 
 
 # =============================================================================
@@ -633,11 +797,11 @@ elif chapter == CHAPTERS[1]:
         )
         if chosen_district == "All 20 districts":
             sub = p_themes
-            title_txt = "Cost and votes for all 183 projects"
+            title_txt = "Cost vs. votes (183 projects)"
         else:
             did = district_id_map[chosen_district]
             sub = p_themes[p_themes.district_number == did]
-            title_txt = f"Cost and votes in {chosen_district}"
+            title_txt = f"Cost vs. votes: {chosen_district}"
 
         sub_rho = stats.spearmanr(sub.cost, sub.approvals)[0]
         top_proj = sub.loc[sub.approvals.idxmax()]
@@ -652,8 +816,13 @@ elif chapter == CHAPTERS[1]:
             hover_name="name_en",
             custom_data=["district", "category_en"],
             title=title_txt,
-            labels={"cost": "Cost (€)", "approvals": "Votes", "theme_short": "Category"},
-            height=420,
+            labels={"cost": "Cost (€)", "approvals": "Votes", "theme_short": ""},
+            height=490,
+        )
+        fig_scatter.update_layout(
+            margin=dict(t=136, l=8, r=14, b=36),
+            title=dict(y=0.98, yanchor="top"),
+            legend=dict(orientation="h", y=1.03, yanchor="bottom", x=0, xanchor="left", font=dict(size=12)),
         )
         fig_scatter.update_traces(
             marker=dict(size=9 if len(sub) > 25 else 12, opacity=0.88),
@@ -674,7 +843,7 @@ elif chapter == CHAPTERS[1]:
         st.caption(
             f"Showing {len(sub)} projects (rank correlation {sub_rho:.2f}). "
             f"Top project: “{top_proj.name_en}” ({int(top_proj.approvals):,} votes, {eur(top_proj.cost)}). "
-            "Hover a dot for details, or click a category below to filter."
+            "Hover a dot for details, or click a category above to filter."
         )
 
     cost_votes_explorer()
@@ -853,13 +1022,13 @@ elif chapter == CHAPTERS[1]:
     def district_pop_section() -> None:
         view = st.segmented_control(
             "District population comparison view",
-            options=["Population vs. votes", "All 20 districts ranked", "District table"],
-            default="Population vs. votes",
+            options=["Scatter", "All 20 ranked", "Table"],
+            default="Scatter",
             required=True,
             label_visibility="collapsed",
         )
 
-        if view == "Population vs. votes":
+        if view == "Scatter":
             highlight_ids = {1, 3, 4, 6, 8, 17}
             d_plot = d_votes.assign(
                 label=np.where(
@@ -886,29 +1055,31 @@ elif chapter == CHAPTERS[1]:
                     "Below population share": "diamond",
                 },
                 labels={
-                    "population_share": "Share of Toulouse population",
-                    "votes": "Votes received",
+                    "population_share": "Share of population",
+                    "votes": "Votes",
                     "standing": "",
                 },
-                title="District population share and votes received",
-                height=420,
+                title="District population vs. votes",
+                height=440,
             )
-            max_share = float(d_votes["population_share"].max()) * 1.06
+            max_share = float(d_votes["population_share"].max()) * 1.18
             fig_dp.add_trace(
                 go.Scatter(
                     x=[0, max_share],
                     y=[0, max_share * total_votes],
                     mode="lines",
-                    name="Proportional to population (1.0×)",
+                    name="Equal share (1.0×)",
                     line=dict(color=LINE, dash="dash", width=1.5),
                     hoverinfo="skip",
                 )
             )
+            fig_dp.update_layout(margin=dict(t=96, l=8, r=24, b=36))
             fig_dp.update_traces(
                 selector=dict(mode="markers+text"),
                 marker=dict(size=10, opacity=0.9),
-                textposition="top center",
-                textfont=dict(size=12, color=TEXT),
+                textposition="top left",
+                textfont=dict(size=11, color=TEXT),
+                cliponaxis=False,
                 hovertemplate=(
                     "<b>%{hovertext}</b><br>"
                     "Pop. share: %{customdata[0]:.1%} (~%{customdata[4]:,} residents)<br>"
@@ -917,7 +1088,7 @@ elif chapter == CHAPTERS[1]:
                 ),
             )
             fig_dp.update_xaxes(tickformat=".0%", range=[0.015, max_share])
-            fig_dp.update_yaxes(range=[0, int(d_votes["votes"].max() * 1.15)])
+            fig_dp.update_yaxes(range=[0, int(d_votes["votes"].max() * 1.18)])
             st.plotly_chart(
                 fig_dp,
                 width="stretch",
@@ -926,7 +1097,7 @@ elif chapter == CHAPTERS[1]:
                 alt="Scatter plot of each Toulouse district's population share against votes received, with a dashed proportional parity line showing central districts well above parity and Mirail far below.",
             )
 
-        elif view == "All 20 districts ranked":
+        elif view == "All 20 ranked":
             ranked = d_votes.sort_values("ratio", ascending=True).copy()
             ranked["ratio_label"] = ranked["ratio"].map(lambda v: f"{v:.2f}×")
             fig_rank = (
@@ -942,15 +1113,18 @@ elif chapter == CHAPTERS[1]:
                         "Above population share": FOREST,
                         "Below population share": TERRACOTTA,
                     },
-                    labels={"short_label": "", "ratio": "Vote share ÷ population share", "standing": ""},
-                    title="Vote share relative to population share (1.0× = proportional)",
-                    height=560,
+                    labels={"short_label": "", "ratio": "Vote / pop ratio", "standing": ""},
+                    title="Vote share vs. population (1.0× = equal)",
+                    height=600,
                 )
                 .add_vline(x=1.0, line_dash="dash", line_color=LINE, line_width=1.5)
-                .update_yaxes(automargin=True)
-                .update_xaxes(ticksuffix="×", range=[0, 1.78])
+                .update_layout(margin=dict(t=88, l=8, r=28, b=36))
+                .update_yaxes(automargin=True, dtick=1, tickfont=dict(size=11))
+                .update_xaxes(ticksuffix="×", range=[0, 2.05])
                 .update_traces(
                     textposition="outside",
+                    cliponaxis=False,
+                    textfont=dict(size=11),
                     hovertemplate=(
                         "<b>%{y}</b><br>"
                         "Vote-to-pop ratio: <b>%{x:.2f}×</b><br>"
@@ -1016,15 +1190,15 @@ elif chapter == CHAPTERS[1]:
     @st.fragment
     def big_project_tester() -> None:
         thresholds = {
-            "Over €50k": ("projects over €50k", lambda c: c > 50_000),
-            "Over €100k": ("projects over €100k", lambda c: c > 100_000),
-            "Over €150k": ("projects over €150k", lambda c: c > 150_000),
-            "€250k cap": ("projects at the €250k cap", lambda c: c >= 250_000),
+            "€50k+": ("projects over €50k", lambda c: c > 50_000),
+            "€100k+": ("projects over €100k", lambda c: c > 100_000),
+            "€150k+": ("projects over €150k", lambda c: c > 150_000),
+            "€250k": ("projects at the €250k cap", lambda c: c >= 250_000),
         }
         tier = st.segmented_control(
             "Test what counts as a big project",
             options=list(thresholds.keys()),
-            default="Over €150k",
+            default="€150k+",
             required=True,
         )
         tier_desc, pred = thresholds[tier]
@@ -1032,7 +1206,7 @@ elif chapter == CHAPTERS[1]:
         k_tier = int(p.cost.map(pred).sum())
         obs = n_tier.value_counts(normalize=True).reindex(range(4), fill_value=0)
         exp = pd.Series(stats.hypergeom(len(p), k_tier, 3).pmf(range(4)), index=range(4))
-        x_label = f"{tier} projects on a ballot"
+        x_label = f"{tier} picks on a ballot"
         ballot_df = (
             pd.DataFrame({"Real ballots": obs, "Random picks": exp})
             .rename_axis(x_label)
@@ -1048,12 +1222,17 @@ elif chapter == CHAPTERS[1]:
                 barmode="group",
                 text_auto=".0%",
                 color_discrete_map={"Real ballots": FOREST, "Random picks": NOT_BUILT},
-                title=f"How often {tier_desc} appear on a 3-pick ballot",
-                height=360,
+                labels={"Source": ""},
+                title=f"{tier} projects per 3-pick ballot",
+                height=380,
             )
-            .update_yaxes(tickformat=".0%")
+            .update_yaxes(tickformat=".0%", range=[0, float(ballot_df["Share of ballots"].max()) * 1.2])
             .update_xaxes(dtick=1)
-            .update_traces(hovertemplate="%{fullData.name}<br>%{x} projects: <b>%{y:.1%}</b><extra></extra>")
+            .update_traces(
+                textposition="outside",
+                cliponaxis=False,
+                hovertemplate="%{fullData.name}<br>%{x} projects: <b>%{y:.1%}</b><extra></extra>",
+            )
         )
         st.plotly_chart(
             fig_big,
@@ -1216,10 +1395,11 @@ elif chapter == CHAPTERS[2]:
                     "Projects under €200k": FOREST,
                     "Budget left": GRID,
                 },
-                title=f"How the €8M is divided after {k} funded projects",
-                height=190,
+                labels={"Group": ""},
+                title=f"€8M split ({k} funded)",
+                height=215,
             )
-            .update_layout(barmode="stack", margin=dict(t=48, l=8, r=12, b=36))
+            .update_layout(barmode="stack", margin=dict(t=88, l=8, r=14, b=28))
             .update_xaxes(range=[0, 8.05], tickprefix="€", ticksuffix="M", title="")
             .update_yaxes(showticklabels=False, title="")
             .update_traces(
@@ -1290,7 +1470,7 @@ elif chapter == CHAPTERS[2]:
     d_chart["Tier"] = np.where(
         d_chart["spent"] == 0,
         "€0",
-        np.where(d_chart["spent"] >= 400_000, "€400k or more", "Less than €400k"),
+        np.where(d_chart["spent"] >= 400_000, "€400k+", "Under €400k"),
     )
     d_chart["Spend label"] = d_chart["spent"].map(lambda v: "€0" if v == 0 else eur(v))
     fig_dist_spend = (
@@ -1303,13 +1483,13 @@ elif chapter == CHAPTERS[2]:
             color="Tier",
             custom_data=["built", "proposed", "population_est_2024"],
             color_discrete_map={
-                "€400k or more": FOREST,
-                "Less than €400k": OCHRE,
+                "€400k+": FOREST,
+                "Under €400k": OCHRE,
                 "€0": TERRACOTTA,
             },
-            labels={"short": "", "spent": "Budget funded (€)", "Tier": ""},
+            labels={"short": "", "spent": "Funded (€)", "Tier": ""},
             title="Budget funded per district",
-            height=560,
+            height=640,
         )
         .add_vline(
             x=400_000,
@@ -1318,21 +1498,28 @@ elif chapter == CHAPTERS[2]:
             line_width=2,
         )
         .add_annotation(
-            x=400_000,
-            y=1.02,
+            x=415_000,
+            y=0.04,
             yref="paper",
             yanchor="bottom",
-            xanchor="center",
-            text="€400k equal share (€8M ÷ 20)",
+            xanchor="left",
+            text="€400k equal share",
             showarrow=False,
-            font=dict(size=13, color=TEXT),
+            font=dict(size=11, color=MUTED),
+            bgcolor=CARD,
+            borderpad=3,
         )
-        .update_layout(margin=dict(t=84, l=8, r=24, b=12))
-        .update_yaxes(automargin=True)
-        .update_xaxes(tickprefix="€", range=[0, float(d_chart["spent"].max()) * 1.24])
+        .update_layout(
+            margin=dict(t=106, l=8, r=28, b=36),
+            title=dict(y=0.985, yanchor="top"),
+            legend=dict(orientation="h", y=1.01, yanchor="bottom", x=0, xanchor="left", font=dict(size=12)),
+        )
+        .update_yaxes(automargin=True, dtick=1, tickfont=dict(size=11))
+        .update_xaxes(tickprefix="€", range=[0, float(d_chart["spent"].max()) * 1.32])
         .update_traces(
             textposition="outside",
             cliponaxis=False,
+            textfont=dict(size=11),
             hovertemplate=(
                 "<b>%{y}</b><br>"
                 "Funded: <b>€%{x:,.0f}</b> (%{customdata[0]} of %{customdata[1]} projects)<br>"
@@ -1533,7 +1720,7 @@ else:
         s_df["Delta label"] = s_df[col_delta].map(
             lambda v: f"+{eur(v)}" if v > 0 else eur(v) if v < 0 else "€0"
         )
-        max_abs = float(s_df[col_delta].abs().max()) * 1.42
+        max_abs = float(s_df[col_delta].abs().max()) * 1.75
         fig_shift = (
             px.bar(
                 s_df,
@@ -1544,17 +1731,18 @@ else:
                 color="Direction",
                 custom_data=[f"{CUR}_eur", col_new],
                 color_discrete_map={"Gains budget": FOREST, "Gives ground": TERRACOTTA},
-                labels={"short": "", col_delta: "Change vs. current rule (€)", "Direction": ""},
-                title="Budget change per district vs. current rule",
-                height=560,
+                labels={"short": "", col_delta: "Change vs. today (€)", "Direction": ""},
+                title="Budget change per district",
+                height=620,
             )
             .add_vline(x=0, line_color=TEXT, line_width=1.5)
-            .update_layout(margin=dict(t=52, l=8, r=28, b=12))
-            .update_yaxes(automargin=True)
+            .update_layout(margin=dict(t=86, l=8, r=24, b=32))
+            .update_yaxes(automargin=True, dtick=1, tickfont=dict(size=11))
             .update_xaxes(tickprefix="€", range=[-max_abs, max_abs])
             .update_traces(
                 textposition="outside",
                 cliponaxis=False,
+                textfont=dict(size=10),
                 hovertemplate=(
                     "<b>%{y}</b><br>"
                     "Current rule: €%{customdata[0]:,.0f}<br>"
@@ -1697,7 +1885,7 @@ else:
 
     cpv_df = pd.DataFrame(
         {
-            "Rule": [NAMES[CUR], NAMES[PROP]],
+            "Rule": ["Current rule", "€400k / district"],
             "Cost per vote (€)": [g["Cost per vote"], prop_row["Cost per vote"]],
             "Label": [eur(g["Cost per vote"]), eur(prop_row["Cost per vote"])],
         }
@@ -1710,16 +1898,17 @@ else:
             orientation="h",
             text="Label",
             color="Rule",
-            color_discrete_map=RULE_COLORS,
-            labels={"Rule": "", "Cost per vote (€)": "Euros spent per vote satisfied"},
-            title="Cost in euros per vote (lower is better)",
-            height=220,
+            color_discrete_map={"Current rule": TERRACOTTA, "€400k / district": FOREST},
+            labels={"Rule": "", "Cost per vote (€)": "€ per vote"},
+            title="Cost per vote (lower is better)",
+            height=225,
         )
-        .update_layout(showlegend=False)
+        .update_layout(showlegend=False, margin=dict(t=56, l=8, r=28, b=28))
         .update_yaxes(automargin=True)
-        .update_xaxes(tickprefix="€", range=[0, float(cpv_df["Cost per vote (€)"].max()) * 1.18])
+        .update_xaxes(tickprefix="€", range=[0, float(cpv_df["Cost per vote (€)"].max()) * 1.34])
         .update_traces(
             textposition="outside",
+            cliponaxis=False,
             hovertemplate="%{y}<br><b>€%{x:,.0f} per vote</b><extra></extra>",
         )
     )
@@ -1795,9 +1984,9 @@ else:
                 title="Voters reached (≥1 pick)",
                 height=240,
             )
-            .update_layout(showlegend=False, margin=dict(t=48, l=8, r=28, b=16))
-            .update_xaxes(tickformat=".0%", range=[0, 1.18])
-            .update_yaxes(showticklabels=False)
+            .update_layout(showlegend=False, margin=dict(t=56, l=8, r=28, b=24))
+            .update_xaxes(tickformat=".0%", range=[0, 1.24])
+            .update_yaxes(automargin=True)
             .update_traces(
                 textposition="outside",
                 cliponaxis=False,
@@ -1841,13 +2030,16 @@ else:
         show,
         width="stretch",
         column_config={
-            "≥1 pick": st.column_config.NumberColumn(format="%.1f%%"),
-            "All 3": st.column_config.NumberColumn(format="%.0f%%"),
-            "0 picks": st.column_config.NumberColumn(format="%d"),
-            "Cost / vote": st.column_config.NumberColumn(format="€%.0f"),
+            "Projects": st.column_config.NumberColumn(width="small"),
+            "Districts": st.column_config.NumberColumn(width="small"),
+            "≥1 pick": st.column_config.NumberColumn(format="%.1f%%", width="small"),
+            "All 3": st.column_config.NumberColumn(format="%.0f%%", width="small"),
+            "0 picks": st.column_config.NumberColumn(format="%d", width="small"),
+            "Cost / vote": st.column_config.NumberColumn(format="€%.0f", width="small"),
         },
         alt="Summary table comparing Current rule, Strict €400k, and €400k + leftovers across projects built, districts funded, voter reach, 0-pick voters, and cost per vote.",
     )
+    st.caption("Swipe the table sideways on narrow screens to view all columns.")
 
     st.success(
         f"Giving every district €400k first builds **{int(prop_row.Projects)} projects** instead of {int(g.Projects)}. "
