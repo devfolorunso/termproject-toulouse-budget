@@ -68,12 +68,14 @@ SKYLINE_PINK = "#DC9483"
 
 THEME_COLORS = [FOREST, TERRACOTTA, PLUM, OCHRE, SLATE, MOSS]
 
-SKYLINE_B64 = base64.b64encode(
-    (ROOT / "static" / "toulouse-skyline.svg").read_bytes()
-).decode("ascii")
-MIAGE_LOGO_B64 = base64.b64encode(
-    (ROOT / "static" / "miage_logo.png").read_bytes()
-).decode("ascii")
+@st.cache_resource(show_spinner=False)
+def _load_static_assets() -> tuple[str, str]:
+    sky = base64.b64encode((ROOT / "static" / "toulouse-skyline.svg").read_bytes()).decode("ascii")
+    logo = base64.b64encode((ROOT / "static" / "miage_logo.png").read_bytes()).decode("ascii")
+    return sky, logo
+
+
+SKYLINE_B64, MIAGE_LOGO_B64 = _load_static_assets()
 
 # Minimal Apple-grade editorial polish & browser surfaces (all core theme colors,
 # self-hosted fonts, radii, and page padding live natively in .streamlit/config.toml).
@@ -592,6 +594,820 @@ cost_lookup = dict(zip(p.project_id, p.cost))
 g = comp.loc[CUR]
 prop_row = comp.loc[PROP]
 
+
+def pricier_wins_rate(df: pd.DataFrame) -> float:
+    """Share of project pairs where the pricier project receives more votes (50% = no link)."""
+    c_vals = df["cost"].to_numpy()
+    a_vals = df["approvals"].to_numpy()
+    dc = c_vals[:, None] - c_vals[None, :]
+    da = a_vals[:, None] - a_vals[None, :]
+    mask = (dc > 0) & (da != 0)
+    return float((da[mask] > 0).mean()) if mask.any() else 0.5
+
+
+@st.cache_resource(show_spinner=False)
+def ch1_cached():
+    cat = (
+        p.assign(theme=p.category_en.map(lambda s: SHORT_THEMES.get(s, s)))
+        .groupby("theme")
+        .size()
+        .rename("Projects")
+        .reset_index()
+        .sort_values("Projects")
+    )
+    fig_cat = (
+        px.bar(
+            cat,
+            x="Projects",
+            y="theme",
+            orientation="h",
+            labels={"theme": "", "Projects": "Projects"},
+            title="Projects by category",
+            color_discrete_sequence=[OCHRE],
+            height=360,
+        )
+        .update_yaxes(automargin=True)
+        .update_traces(hovertemplate="%{y}<br><b>%{x} projects</b><extra></extra>")
+    )
+    fig_cost = (
+        px.histogram(
+            p,
+            x="cost",
+            nbins=24,
+            title="What projects cost",
+            labels={"cost": "Project cost (€)"},
+            color_discrete_sequence=[TERRACOTTA],
+            height=360,
+        )
+        .update_xaxes(tickprefix="€")
+        .update_yaxes(title="Projects")
+        .update_traces(hovertemplate="Cost range: €%{x}<br><b>%{y} projects</b><extra></extra>")
+    )
+    table_df = (
+        p[["name_en", "category_en", "district", "cost", "approvals"]]
+        .rename(
+            columns={
+                "name_en": "Project",
+                "category_en": "Category",
+                "district": "District",
+                "cost": "Cost",
+                "approvals": "Votes",
+            }
+        )
+        .sort_values("Votes", ascending=False)
+    )
+    return fig_cat, fig_cost, table_df
+
+
+@st.cache_resource(show_spinner=False)
+def ch2_static():
+    rho = float(stats.spearmanr(p.cost, p.approvals)[0])
+    city_higher = pricier_wins_rate(p)
+    p_themes = p.assign(theme_short=p.category_en.map(lambda s: SHORT_THEMES.get(s, s)))
+    district_options = ["All 20 districts"] + [
+        f"{int(r.district_number)}. {r.district_name.split('/')[0].strip()}"
+        for r in dpop.sort_values("district_number").itertuples()
+    ]
+    district_id_map = {
+        f"{int(r.district_number)}. {r.district_name.split('/')[0].strip()}": int(r.district_number)
+        for r in dpop.itertuples()
+    }
+
+    edges = [0, 10_000, 50_000, 150_000, 249_999, 250_000]
+    labels = ["Up to €10k", "€10–50k", "€50–150k", "€150–250k", "€250k cap"]
+    q = p.assign(
+        band=pd.cut(p.cost, edges, labels=labels, include_lowest=True),
+        per1k=p.approvals / (p.cost / 1000),
+    )
+    bands = q.groupby("band", observed=True).agg(avg=("approvals", "mean"), per1k=("per1k", "median"))
+    fig_avg = (
+        px.bar(
+            bands.reset_index(),
+            x="band",
+            y="avg",
+            text_auto=".0f",
+            labels={"band": "Price tier", "avg": "Average votes"},
+            title="Average votes per project",
+            color_discrete_sequence=[OCHRE],
+            height=360,
+        )
+        .update_traces(hovertemplate="%{x}<br><b>%{y:.0f} average votes</b><extra></extra>")
+    )
+    fig_val = (
+        px.bar(
+            bands.reset_index(),
+            x="band",
+            y="per1k",
+            text_auto=".1f",
+            log_y=True,
+            labels={"band": "Price tier", "per1k": "Votes per €1,000"},
+            title="Votes earned per €1,000 spent",
+            color_discrete_sequence=[FOREST],
+            height=360,
+        )
+        .update_yaxes(tickvals=[0.5, 1, 2, 5, 10, 20])
+        .update_traces(hovertemplate="%{x}<br><b>%{y:.1f} votes per €1,000</b><extra></extra>")
+    )
+
+    q["log_a"], q["log_c"] = np.log(q.approvals), np.log(q.cost)
+    fits = {
+        "Price": smf.ols("log_a ~ log_c", q).fit(),
+        "Category": smf.ols("log_a ~ C(category_en)", q).fit(),
+        "District": smf.ols("log_a ~ C(district_number)", q).fit(),
+        "All three": smf.ols("log_a ~ log_c + C(category_en) + C(district_number)", q).fit(),
+    }
+    r2 = {k: float(m.rsquared) for k, m in fits.items()}
+    bfull = float(fits["All three"].params["log_c"])
+    r2df = pd.DataFrame(
+        {
+            "Factor": list(r2.keys()),
+            "Share explained": list(r2.values()),
+            "Label": [f"{v * 100:.0f}%" for v in r2.values()],
+        }
+    )
+    fig_r2 = (
+        px.bar(
+            r2df,
+            x="Share explained",
+            y="Factor",
+            orientation="h",
+            text="Label",
+            color="Factor",
+            color_discrete_map={
+                "Price": OCHRE,
+                "Category": SLATE,
+                "District": TERRACOTTA,
+                "All three": PLUM,
+            },
+            title="Share of vote differences explained",
+            labels={"Factor": "", "Share explained": "Share explained"},
+            height=320,
+        )
+        .update_layout(showlegend=False)
+        .update_xaxes(tickformat=".0%", range=[0, 0.4])
+        .update_traces(hovertemplate="%{y}<br><b>%{x:.1%} explained</b><extra></extra>")
+    )
+
+    d_votes = (
+        p.groupby(["district_number", "district"])
+        .agg(projects=("project_id", "count"), votes=("approvals", "sum"))
+        .reset_index()
+        .merge(dpop, on="district_number", how="left")
+    )
+    total_votes = int(d_votes["votes"].sum())
+    d_votes["vote_share"] = d_votes["votes"] / total_votes
+    d_votes["ratio"] = d_votes["vote_share"] / d_votes["population_share"]
+    d_votes["short_label"] = (
+        d_votes["district_number"].astype(str)
+        + ". "
+        + d_votes["district_name"].str.split("/").str[0].str.strip()
+    )
+    d_votes["standing"] = np.where(
+        d_votes["ratio"] >= 1.0, "Above population share", "Below population share"
+    )
+    d_corr = float(stats.pearsonr(d_votes["population_share"], d_votes["votes"])[0])
+    top_d = d_votes.loc[d_votes["ratio"].idxmax()]
+    bot_d = d_votes.loc[d_votes["ratio"].idxmin()]
+
+    highlight_ids = {1, 3, 4, 6, 8, 17}
+    d_plot = d_votes.assign(
+        label=np.where(d_votes["district_number"].isin(highlight_ids), d_votes["short_label"], "")
+    )
+    fig_dp = px.scatter(
+        d_plot,
+        x="population_share",
+        y="votes",
+        color="standing",
+        symbol="standing",
+        text="label",
+        hover_name="district_name",
+        custom_data=["population_share", "vote_share", "ratio", "projects", "population_est_2024"],
+        color_discrete_map={"Above population share": FOREST, "Below population share": TERRACOTTA},
+        symbol_map={"Above population share": "circle", "Below population share": "diamond"},
+        labels={"population_share": "Share of population", "votes": "Votes", "standing": ""},
+        title="District population vs. votes",
+        height=440,
+    )
+    max_share = float(d_votes["population_share"].max()) * 1.18
+    fig_dp.add_trace(
+        go.Scatter(
+            x=[0, max_share],
+            y=[0, max_share * total_votes],
+            mode="lines",
+            name="Equal share (1.0×)",
+            line=dict(color=LINE, dash="dash", width=1.5),
+            hoverinfo="skip",
+        )
+    )
+    fig_dp.update_layout(margin=dict(t=96, l=8, r=24, b=36))
+    fig_dp.update_traces(
+        selector=dict(mode="markers+text"),
+        marker=dict(size=10, opacity=0.9),
+        textposition="top left",
+        textfont=dict(size=11, color=TEXT),
+        cliponaxis=False,
+        hovertemplate=(
+            "<b>%{hovertext}</b><br>"
+            "Pop. share: %{customdata[0]:.1%} (~%{customdata[4]:,} residents)<br>"
+            "Votes: %{y:,} (%{customdata[1]:.1%} of all votes)<br>"
+            "Vote-to-pop ratio: <b>%{customdata[2]:.2f}×</b> | Projects: %{customdata[3]}<extra></extra>"
+        ),
+    )
+    fig_dp.update_xaxes(tickformat=".0%", range=[0.015, max_share])
+    fig_dp.update_yaxes(range=[0, int(d_votes["votes"].max() * 1.18)])
+
+    ranked = d_votes.sort_values("ratio", ascending=True).copy()
+    ranked["ratio_label"] = ranked["ratio"].map(lambda v: f"{v:.2f}×")
+    fig_rank = (
+        px.bar(
+            ranked,
+            x="ratio",
+            y="short_label",
+            orientation="h",
+            text="ratio_label",
+            color="standing",
+            custom_data=["population_share", "vote_share", "votes"],
+            color_discrete_map={"Above population share": FOREST, "Below population share": TERRACOTTA},
+            labels={"short_label": "", "ratio": "Vote / pop ratio", "standing": ""},
+            title="Vote share vs. population (1.0× = equal)",
+            height=600,
+        )
+        .add_vline(x=1.0, line_dash="dash", line_color=LINE, line_width=1.5)
+        .update_layout(margin=dict(t=88, l=8, r=28, b=36))
+        .update_yaxes(automargin=True, dtick=1, tickfont=dict(size=11))
+        .update_xaxes(ticksuffix="×", range=[0, 2.05])
+        .update_traces(
+            textposition="outside",
+            cliponaxis=False,
+            textfont=dict(size=11),
+            hovertemplate=(
+                "<b>%{y}</b><br>"
+                "Vote-to-pop ratio: <b>%{x:.2f}×</b><br>"
+                "Pop. share: %{customdata[0]:.1%} | Vote share: %{customdata[1]:.1%} (%{customdata[2]:,} votes)<extra></extra>"
+            ),
+        )
+    )
+
+    tbl = (
+        d_votes.sort_values("ratio", ascending=False)[
+            ["short_label", "population_share", "population_est_2024", "votes", "vote_share", "ratio"]
+        ]
+        .assign(
+            population_share=lambda df: df["population_share"] * 100,
+            vote_share=lambda df: df["vote_share"] * 100,
+        )
+        .rename(
+            columns={
+                "short_label": "District",
+                "population_share": "Pop. share",
+                "population_est_2024": "Est. 2024 pop.",
+                "votes": "Votes",
+                "vote_share": "Vote share",
+                "ratio": "Vote / pop",
+            }
+        )
+    )
+
+    n_big_150 = b.project_ids.map(lambda ids: sum(cost_lookup[i] > 150_000 for i in ids))
+    more_150 = float(n_big_150.mean() / (3 * int((p.cost > 150_000).sum()) / len(p)) - 1)
+
+    return {
+        "rho": rho,
+        "city_higher": city_higher,
+        "p_themes": p_themes,
+        "district_options": district_options,
+        "district_id_map": district_id_map,
+        "bands": bands,
+        "fig_avg": fig_avg,
+        "fig_val": fig_val,
+        "r2": r2,
+        "bfull": bfull,
+        "fig_r2": fig_r2,
+        "d_corr": d_corr,
+        "top_d": top_d,
+        "bot_d": bot_d,
+        "fig_dp": fig_dp,
+        "fig_rank": fig_rank,
+        "tbl": tbl,
+        "more_150": more_150,
+    }
+
+
+@st.cache_resource(show_spinner=False)
+def ch2_scatter_cached(chosen_district: str):
+    c2 = ch2_static()
+    p_themes = c2["p_themes"]
+    if chosen_district == "All 20 districts":
+        sub = p_themes
+        title_txt = "Cost vs. votes (183 projects)"
+    else:
+        did = c2["district_id_map"][chosen_district]
+        sub = p_themes[p_themes.district_number == did]
+        title_txt = f"Cost vs. votes: {chosen_district}"
+    sub_rho = float(stats.spearmanr(sub.cost, sub.approvals)[0])
+    sub_pct = pricier_wins_rate(sub)
+    top_proj = sub.loc[sub.approvals.idxmax()]
+    fig_scatter = px.scatter(
+        sub,
+        x="cost",
+        y="approvals",
+        color="theme_short",
+        log_x=True,
+        color_discrete_sequence=THEME_COLORS,
+        hover_name="name_en",
+        custom_data=["district", "category_en"],
+        title=title_txt,
+        labels={"cost": "Cost (€)", "approvals": "Votes", "theme_short": ""},
+        height=490,
+    )
+    fig_scatter.update_layout(
+        margin=dict(t=136, l=8, r=14, b=36),
+        title=dict(y=0.98, yanchor="top"),
+        legend=dict(orientation="h", y=1.03, yanchor="bottom", x=0, xanchor="left", font=dict(size=12)),
+    )
+    fig_scatter.update_traces(
+        marker=dict(size=9 if len(sub) > 25 else 12, opacity=0.88),
+        hovertemplate=(
+            "<b>%{hovertext}</b><br>"
+            "%{customdata[1]}<br>"
+            "%{customdata[0]}<br>"
+            "Cost: €%{x:,.0f} | Votes: %{y:,}<extra></extra>"
+        ),
+    )
+    return money_axis(fig_scatter), len(sub), sub_rho, sub_pct, top_proj.name_en, int(top_proj.approvals), float(top_proj.cost)
+
+
+@st.cache_resource(show_spinner=False)
+def ch2_ballot_tier_cached(tier: str):
+    thresholds = {
+        "€50k+": ("projects over €50k", lambda c: c > 50_000),
+        "€100k+": ("projects over €100k", lambda c: c > 100_000),
+        "€150k+": ("projects over €150k", lambda c: c > 150_000),
+        "€250k": ("projects at the €250k cap", lambda c: c >= 250_000),
+    }
+    tier_desc, pred = thresholds[tier]
+    n_tier = b.project_ids.map(lambda ids: sum(pred(cost_lookup[i]) for i in ids))
+    k_tier = int(p.cost.map(pred).sum())
+    obs = n_tier.value_counts(normalize=True).reindex(range(4), fill_value=0)
+    exp = pd.Series(stats.hypergeom(len(p), k_tier, 3).pmf(range(4)), index=range(4))
+    x_label = f"{tier} picks on a ballot"
+    ballot_df = (
+        pd.DataFrame({"Real ballots": obs, "Random picks": exp})
+        .rename_axis(x_label)
+        .reset_index()
+        .melt(x_label, var_name="Source", value_name="Share of ballots")
+    )
+    fig_big = (
+        px.bar(
+            ballot_df,
+            x=x_label,
+            y="Share of ballots",
+            color="Source",
+            barmode="group",
+            text_auto=".0%",
+            color_discrete_map={"Real ballots": FOREST, "Random picks": NOT_BUILT},
+            labels={"Source": ""},
+            title=f"{tier} projects per 3-pick ballot",
+            height=380,
+        )
+        .update_yaxes(tickformat=".0%", range=[0, float(ballot_df["Share of ballots"].max()) * 1.2])
+        .update_xaxes(dtick=1)
+        .update_traces(
+            textposition="outside",
+            cliponaxis=False,
+            hovertemplate="%{fullData.name}<br>%{x} projects: <b>%{y:.1%}</b><extra></extra>",
+        )
+    )
+    more_tier = float(n_tier.mean() / (3 * k_tier / len(p)) - 1)
+    any_tier = float((n_tier >= 1).mean())
+    return fig_big, tier_desc, k_tier, more_tier, any_tier
+
+
+@st.cache_resource(show_spinner=False)
+def ch3_static():
+    d0 = dist.loc[CUR]
+    ordered_p = p.assign(_pid=p["project_id"].astype(int)).sort_values(
+        ["votes", "cost", "_pid"], ascending=[False, True, True]
+    )
+    greedy_order, _spent = [], 0.0
+    for _r in ordered_p.itertuples():
+        if _spent + _r.cost <= B:
+            greedy_order.append(_r.project_id)
+            _spent += _r.cost
+    greedy_seq = p.set_index("project_id").loc[greedy_order].reset_index()
+    p_view = p.assign(
+        Status=p.project_id.isin(greedy_order).map({True: "Funded", False: "Not funded"})
+    )
+    big = p_view[(p_view.Status == "Funded") & (p_view.cost >= 200_000)]
+    dropped = p_view[p_view.Status == "Not funded"]
+    dropped_cheap = dropped[dropped.cost <= 50_000]
+
+    by_d = (
+        p_view.groupby("district_number")
+        .agg(
+            proposed=("project_id", "count"),
+            built=("Status", lambda s: int((s == "Funded").sum())),
+            spent=("cost", lambda s: float(s[p_view.loc[s.index, "Status"] == "Funded"].sum())),
+        )
+        .reset_index()
+        .merge(dpop[["district_number", "district_name", "population_est_2024"]], on="district_number")
+    )
+    by_d["clean_name"] = (
+        by_d["district_name"].str.split("/").str[0].str.strip().str.replace(" -", "-", regex=False)
+    )
+    by_d["short"] = by_d["district_number"].astype(str) + ". " + by_d["clean_name"]
+    zero_districts = by_d[by_d["built"] == 0].sort_values("district_number")
+    zero_names = " and ".join(f"**{r.clean_name}**" for r in zero_districts.itertuples())
+    zero_names_plain = " and ".join(
+        f"District {int(r.district_number)} ({r.clean_name})" for r in zero_districts.itertuples()
+    )
+    zero_pop = int(zero_districts["population_est_2024"].sum())
+    top_funded_d = by_d.loc[by_d["spent"].idxmax()]
+
+    fig_status = px.scatter(
+        p_view,
+        x="cost",
+        y="approvals",
+        color="Status",
+        symbol="Status",
+        log_x=True,
+        hover_name="name_en",
+        custom_data=["district", "Status"],
+        labels={"cost": "Cost (€)", "approvals": "Votes", "Status": ""},
+        color_discrete_map={"Funded": FOREST, "Not funded": NOT_BUILT},
+        symbol_map={"Funded": "circle", "Not funded": "x-thin-open"},
+        title="Funded vs. dropped projects",
+        height=390,
+    )
+    fig_status.update_traces(
+        marker=dict(size=9, line=dict(width=1.5)),
+        hovertemplate=(
+            "<b>%{hovertext}</b><br>"
+            "%{customdata[0]}<br>"
+            "Status: <b>%{customdata[1]}</b><br>"
+            "Cost: €%{x:,.0f} | Votes: %{y:,}<extra></extra>"
+        ),
+    )
+    fig_status = money_axis(fig_status)
+
+    d_chart = by_d.sort_values("spent", ascending=True).copy()
+    d_chart["Tier"] = np.where(
+        d_chart["spent"] == 0,
+        "€0",
+        np.where(d_chart["spent"] >= 400_000, "€400k+", "Under €400k"),
+    )
+    d_chart["Spend label"] = d_chart["spent"].map(lambda v: "€0" if v == 0 else eur(v))
+    fig_dist_spend = (
+        px.bar(
+            d_chart,
+            x="spent",
+            y="short",
+            orientation="h",
+            text="Spend label",
+            color="Tier",
+            custom_data=["built", "proposed", "population_est_2024"],
+            color_discrete_map={"€400k+": FOREST, "Under €400k": OCHRE, "€0": TERRACOTTA},
+            labels={"short": "", "spent": "Funded (€)", "Tier": ""},
+            title="Budget funded per district",
+            height=640,
+        )
+        .add_vline(x=400_000, line_dash="dash", line_color=MUTED, line_width=2)
+        .add_annotation(
+            x=415_000,
+            y=0.04,
+            yref="paper",
+            yanchor="bottom",
+            xanchor="left",
+            text="€400k equal share",
+            showarrow=False,
+            font=dict(size=11, color=MUTED),
+            bgcolor=CARD,
+            borderpad=3,
+        )
+        .update_layout(
+            margin=dict(t=106, l=8, r=28, b=36),
+            title=dict(y=0.985, yanchor="top"),
+            legend=dict(orientation="h", y=1.01, yanchor="bottom", x=0, xanchor="left", font=dict(size=12)),
+        )
+        .update_yaxes(automargin=True, dtick=1, tickfont=dict(size=11))
+        .update_xaxes(tickprefix="€", range=[0, float(d_chart["spent"].max()) * 1.32])
+        .update_traces(
+            textposition="outside",
+            cliponaxis=False,
+            textfont=dict(size=11),
+            hovertemplate=(
+                "<b>%{y}</b><br>"
+                "Funded: <b>€%{x:,.0f}</b> (%{customdata[0]} of %{customdata[1]} projects)<br>"
+                "Est. 2024 population: %{customdata[2]:,}<extra></extra>"
+            ),
+        )
+    )
+
+    picks_df = pd.DataFrame(
+        {
+            "Picks funded": [0, 1, 2, 3],
+            "Voters": [int(d0[k]) for k in [0, 1, 2, 3]],
+            "Share of voters": [d0[k] / len(b) for k in [0, 1, 2, 3]],
+        }
+    )
+    picks_df["Bar label"] = [
+        f"{s:.0%} ({v:,})" for s, v in zip(picks_df["Share of voters"], picks_df["Voters"])
+    ]
+    fig_picks = (
+        px.bar(
+            picks_df,
+            x="Picks funded",
+            y="Share of voters",
+            text="Bar label",
+            custom_data=["Voters"],
+            title="How many picks each voter gets",
+            color_discrete_sequence=[TERRACOTTA],
+            height=360,
+        )
+        .update_yaxes(tickformat=".0%", range=[0, float(picks_df["Share of voters"].max()) * 1.18])
+        .update_xaxes(dtick=1)
+        .update_traces(
+            textposition="outside",
+            hovertemplate="%{x} picks funded<br><b>%{y:.1%} (%{customdata[0]:,} voters)</b><extra></extra>",
+        )
+    )
+    picks_alt = (
+        "Bar chart of funded picks per voter under the current rule: "
+        + ", ".join(
+            f"{r['Share of voters']:.0%} ({r['Voters']:,}) get {r['Picks funded']}"
+            for _, r in picks_df.iterrows()
+        )
+        + "."
+    )
+    return {
+        "d0": d0,
+        "greedy_seq": greedy_seq,
+        "big": big,
+        "dropped": dropped,
+        "dropped_cheap": dropped_cheap,
+        "zero_districts": zero_districts,
+        "zero_names": zero_names,
+        "zero_names_plain": zero_names_plain,
+        "zero_pop": zero_pop,
+        "top_funded_d": top_funded_d,
+        "fig_status": fig_status,
+        "fig_dist_spend": fig_dist_spend,
+        "fig_picks": fig_picks,
+        "picks_alt": picks_alt,
+        "sorted_ids": p.sort_values("name_en").project_id.tolist(),
+        "id_to_name": dict(zip(p.project_id, p.name_en)),
+    }
+
+
+@st.cache_resource(show_spinner=False)
+def ch3_drain_cached(k: int):
+    greedy_seq = ch3_static()["greedy_seq"]
+    sub = greedy_seq.iloc[:k]
+    big_spent = float(sub.loc[sub.cost >= 200_000, "cost"].sum())
+    small_spent = float(sub.loc[sub.cost < 200_000, "cost"].sum())
+    rem = max(0.0, B - big_spent - small_spent)
+    n_big_sub = int((sub.cost >= 200_000).sum())
+    n_small_sub = k - n_big_sub
+    bar_df = pd.DataFrame(
+        {
+            "Group": ["€200k+ projects", "Projects under €200k", "Budget left"],
+            "Amount (€M)": [big_spent / 1e6, small_spent / 1e6, rem / 1e6],
+            "Label": [
+                f"{eur(big_spent)} ({big_spent / B:.0%})" if big_spent > 0 else "",
+                f"{eur(small_spent)} ({small_spent / B:.0%})" if small_spent > 0 else "",
+                f"{eur(rem)} left" if rem > 0 else "",
+            ],
+            "Row": ["€8M budget"] * 3,
+        }
+    )
+    fig_drain = (
+        px.bar(
+            bar_df,
+            x="Amount (€M)",
+            y="Row",
+            color="Group",
+            orientation="h",
+            text="Label",
+            color_discrete_map={
+                "€200k+ projects": TERRACOTTA,
+                "Projects under €200k": FOREST,
+                "Budget left": GRID,
+            },
+            labels={"Group": ""},
+            title=f"€8M split ({k} funded)",
+            height=215,
+        )
+        .update_layout(barmode="stack", margin=dict(t=88, l=8, r=14, b=28))
+        .update_xaxes(range=[0, 8.05], tickprefix="€", ticksuffix="M", title="")
+        .update_yaxes(showticklabels=False, title="")
+        .update_traces(
+            textposition="inside",
+            insidetextanchor="middle",
+            hovertemplate="%{fullData.name}: <b>€%{x:.2f}M</b><extra></extra>",
+        )
+    )
+    return fig_drain, big_spent, small_spent, rem, n_big_sub, n_small_sub
+
+
+@st.cache_resource(show_spinner=False)
+def ch4_static():
+    df_shift = p[["project_id", "district_number", "cost"]].merge(funded, on="project_id")
+    for k_col in [CUR, STRICT, PROP]:
+        df_shift[f"{k_col}_eur"] = np.where(df_shift[k_col] == 1, df_shift["cost"], 0.0)
+    dist_shift = (
+        df_shift.groupby("district_number", as_index=False)[[f"{CUR}_eur", f"{STRICT}_eur", f"{PROP}_eur"]]
+        .sum()
+        .merge(dpop[["district_number", "district_name", "population_est_2024"]], on="district_number")
+    )
+    dist_shift["clean_name"] = (
+        dist_shift["district_name"].str.split("/").str[0].str.strip().str.replace(" -", "-", regex=False)
+    )
+    dist_shift["short"] = dist_shift["district_number"].astype(str) + ". " + dist_shift["clean_name"]
+    dist_shift["delta_prop"] = dist_shift[f"{PROP}_eur"] - dist_shift[f"{CUR}_eur"]
+    dist_shift["delta_strict"] = dist_shift[f"{STRICT}_eur"] - dist_shift[f"{CUR}_eur"]
+
+    comp_rows_v = []
+    for key in [CUR, PROP]:
+        for k_picks in [0, 1, 2, 3]:
+            v_cnt = int(dist.loc[key, k_picks])
+            share = v_cnt / len(b)
+            comp_rows_v.append(
+                {
+                    "Rule": NAMES[key],
+                    "Picks funded": k_picks,
+                    "Share of voters": share,
+                    "Voters": v_cnt,
+                    "Label": f"{share:.0%}<br>({v_cnt:,})",
+                }
+            )
+    fig_h2h = (
+        px.bar(
+            pd.DataFrame(comp_rows_v),
+            x="Picks funded",
+            y="Share of voters",
+            color="Rule",
+            barmode="group",
+            text="Label",
+            custom_data=["Voters"],
+            color_discrete_map=RULE_COLORS,
+            title="Current rule vs. €400k per district",
+            height=400,
+        )
+        .update_yaxes(tickformat=".0%", range=[0, 0.56])
+        .update_xaxes(dtick=1)
+        .update_traces(
+            textposition="outside",
+            cliponaxis=False,
+            hovertemplate="%{fullData.name}<br>%{x} picks: <b>%{y:.1%} (%{customdata[0]:,} voters)</b><extra></extra>",
+        )
+    )
+
+    cpv_df = pd.DataFrame(
+        {
+            "Rule": ["Current rule", "€400k / district"],
+            "Cost per vote (€)": [g["Cost per vote"], prop_row["Cost per vote"]],
+            "Label": [eur(g["Cost per vote"]), eur(prop_row["Cost per vote"])],
+        }
+    )
+    fig_cpv = (
+        px.bar(
+            cpv_df,
+            x="Cost per vote (€)",
+            y="Rule",
+            orientation="h",
+            text="Label",
+            color="Rule",
+            color_discrete_map={"Current rule": TERRACOTTA, "€400k / district": FOREST},
+            labels={"Rule": "", "Cost per vote (€)": "€ per vote"},
+            title="Cost per vote (lower is better)",
+            height=225,
+        )
+        .update_layout(showlegend=False, margin=dict(t=56, l=8, r=28, b=28))
+        .update_yaxes(automargin=True)
+        .update_xaxes(tickprefix="€", range=[0, float(cpv_df["Cost per vote (€)"].max()) * 1.34])
+        .update_traces(
+            textposition="outside",
+            cliponaxis=False,
+            hovertemplate="%{y}<br><b>€%{x:,.0f} per vote</b><extra></extra>",
+        )
+    )
+
+    short_names = {CUR: "Current rule", STRICT: "Strict €400k", PROP: "€400k + leftovers"}
+    show = comp.copy()
+    show.index = [short_names[k] for k in show.index]
+    show.index.name = "Rule"
+    show = show[
+        ["Projects", "Districts", "At least 1 pick", "All 3 picks", "Zero voters", "Cost per vote"]
+    ].copy()
+    for pct_col in ["At least 1 pick", "All 3 picks"]:
+        show[pct_col] = show[pct_col] * 100
+    show = show.rename(
+        columns={
+            "At least 1 pick": "≥1 pick",
+            "All 3 picks": "All 3",
+            "Zero voters": "0 picks",
+            "Cost per vote": "Cost / vote",
+        }
+    )
+    return dist_shift, fig_h2h, fig_cpv, show
+
+
+@st.cache_resource(show_spinner=False)
+def ch4_shift_cached(mode: str):
+    dist_shift = ch4_static()[0]
+    col_delta = "delta_prop" if mode.startswith("€400k +") else "delta_strict"
+    col_new = f"{PROP}_eur" if mode.startswith("€400k +") else f"{STRICT}_eur"
+    s_df = dist_shift.sort_values(col_delta, ascending=True).copy()
+    s_df["Direction"] = np.where(s_df[col_delta] >= 0, "Gains budget", "Gives ground")
+    s_df["Delta label"] = s_df[col_delta].map(
+        lambda v: f"+{eur(v)}" if v > 0 else eur(v) if v < 0 else "€0"
+    )
+    max_abs = float(s_df[col_delta].abs().max()) * 1.75
+    return (
+        px.bar(
+            s_df,
+            x=col_delta,
+            y="short",
+            orientation="h",
+            text="Delta label",
+            color="Direction",
+            custom_data=[f"{CUR}_eur", col_new],
+            color_discrete_map={"Gains budget": FOREST, "Gives ground": TERRACOTTA},
+            labels={"short": "", col_delta: "Change vs. today (€)", "Direction": ""},
+            title="Budget change per district",
+            height=620,
+        )
+        .add_vline(x=0, line_color=TEXT, line_width=1.5)
+        .update_layout(margin=dict(t=86, l=8, r=24, b=32))
+        .update_yaxes(automargin=True, dtick=1, tickfont=dict(size=11))
+        .update_xaxes(tickprefix="€", range=[-max_abs, max_abs])
+        .update_traces(
+            textposition="outside",
+            cliponaxis=False,
+            textfont=dict(size=10),
+            hovertemplate=(
+                "<b>%{y}</b><br>"
+                "Current rule: €%{customdata[0]:,.0f}<br>"
+                "With €400k rule: €%{customdata[1]:,.0f}<br>"
+                "Change: <b>€%{x:+,.0f}</b><extra></extra>"
+            ),
+        )
+    )
+
+
+@st.cache_resource(show_spinner=False)
+def ch4_sim_cached(budget_m: float):
+    per_d_k = (budget_m * 1000) / 20
+    df_live = live_results(budget_m * 1e6).assign(
+        ShortRule=lambda d: d["Rule"].map({NAMES[CUR]: "Current rule", NAMES[PROP]: "€400k / district"})
+    )
+    short_colors = {"Current rule": TERRACOTTA, "€400k / district": FOREST}
+    fig_proj = (
+        px.bar(
+            df_live,
+            x="Projects built",
+            y="ShortRule",
+            orientation="h",
+            text_auto=True,
+            labels={"ShortRule": "", "Projects built": "Projects"},
+            color="ShortRule",
+            color_discrete_map=short_colors,
+            title=f"Projects (€{per_d_k:.0f}k/district)",
+            height=240,
+        )
+        .update_layout(showlegend=False, margin=dict(t=48, l=8, r=24, b=16))
+        .update_yaxes(automargin=True)
+        .update_xaxes(range=[0, float(df_live["Projects built"].max()) * 1.22])
+        .update_traces(
+            textposition="outside",
+            cliponaxis=False,
+            hovertemplate="%{y}<br><b>%{x} projects built</b><extra></extra>",
+        )
+    )
+    fig_reach = (
+        px.bar(
+            df_live,
+            x="Voters reached",
+            y="ShortRule",
+            orientation="h",
+            text_auto=".1%",
+            labels={"ShortRule": "", "Voters reached": "Share reached"},
+            color="ShortRule",
+            color_discrete_map=short_colors,
+            title="Voters reached (≥1 pick)",
+            height=240,
+        )
+        .update_layout(showlegend=False, margin=dict(t=56, l=8, r=28, b=24))
+        .update_xaxes(tickformat=".0%", range=[0, 1.24])
+        .update_yaxes(automargin=True)
+        .update_traces(
+            textposition="outside",
+            cliponaxis=False,
+            hovertemplate="%{y}<br><b>%{x:.1%} of voters reached</b><extra></extra>",
+        )
+    )
+    return fig_proj, fig_reach
+
 # ---------------- Navigation ----------------
 CHAPTERS = [
     "Overview",
@@ -618,6 +1434,7 @@ if "chapter" not in st.session_state or st.session_state.chapter not in CHAPTERS
 
 def go_to(index: int) -> None:
     st.session_state.chapter = CHAPTERS[index]
+    st.session_state._scroll_to_top = True
 
 
 with st.sidebar:
@@ -629,6 +1446,10 @@ with st.sidebar:
         key="chapter",
         label_visibility="collapsed",
     )
+    prev_chapter = st.session_state.get("_last_chapter")
+    st.session_state._last_chapter = chapter
+    if prev_chapter is not None and prev_chapter != chapter:
+        st.session_state._scroll_to_top = True
     idx = CHAPTERS.index(chapter)
     bricks_html = "".join(
         f'<span class="{"now" if j == idx else "done" if j < idx else "todo"}"></span>'
@@ -698,6 +1519,40 @@ def chapter_nav() -> None:
                 args=(i,),
                 width="stretch",
             )
+    if st.session_state.pop("_scroll_to_top", False):
+        st.session_state._scroll_nonce = st.session_state.get("_scroll_nonce", 0) + 1
+        st.html(
+            f"""<script>
+            // scroll-top-{st.session_state._scroll_nonce}
+            (function() {{
+                function toTop() {{
+                    var selectors = [
+                        'section.stMain',
+                        '[data-testid="stMain"]',
+                        '[data-testid="stAppViewContainer"]',
+                        '.main'
+                    ];
+                    selectors.forEach(function(sel) {{
+                        var el = document.querySelector(sel);
+                        if (el) {{
+                            el.scrollTop = 0;
+                            if (el.scrollTo) el.scrollTo({{ top: 0, left: 0, behavior: 'instant' }});
+                        }}
+                    }});
+                    if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+                    document.documentElement.scrollTop = 0;
+                    document.body.scrollTop = 0;
+                    window.scrollTo({{ top: 0, left: 0, behavior: 'instant' }});
+                }}
+                toTop();
+                requestAnimationFrame(toTop);
+                setTimeout(toTop, 60);
+                setTimeout(toTop, 200);
+                setTimeout(toTop, 400);
+            }})();
+            </script>""",
+            unsafe_allow_javascript=True,
+        )
 
 
 # =============================================================================
@@ -766,51 +1621,15 @@ if chapter == CHAPTERS[0]:
             "We measure who wins, who misses out, and what happens when every district gets €400k first."
         )
 
+    fig_cat, fig_cost, table_df = ch1_cached()
     st.header("183 ideas across the city")
     left, right = st.columns(2)
-    cat = (
-        p.assign(theme=p.category_en.map(lambda s: SHORT_THEMES.get(s, s)))
-        .groupby("theme")
-        .size()
-        .rename("Projects")
-        .reset_index()
-        .sort_values("Projects")
-    )
-    fig_cat = (
-        px.bar(
-            cat,
-            x="Projects",
-            y="theme",
-            orientation="h",
-            labels={"theme": "", "Projects": "Projects"},
-            title="Projects by category",
-            color_discrete_sequence=[OCHRE],
-            height=360,
-        )
-        .update_yaxes(automargin=True)
-        .update_traces(hovertemplate="%{y}<br><b>%{x} projects</b><extra></extra>")
-    )
     left.plotly_chart(
         fig_cat,
         width="stretch",
         theme=None,
         config=PLOT_CONFIG,
         alt="Horizontal bar chart of the 183 proposed projects by category, led by urban nature and sustainable mobility.",
-    )
-
-    fig_cost = (
-        px.histogram(
-            p,
-            x="cost",
-            nbins=24,
-            title="What projects cost",
-            labels={"cost": "Project cost (€)"},
-            color_discrete_sequence=[TERRACOTTA],
-            height=360,
-        )
-        .update_xaxes(tickprefix="€")
-        .update_yaxes(title="Projects")
-        .update_traces(hovertemplate="Cost range: €%{x}<br><b>%{y} projects</b><extra></extra>")
     )
     right.plotly_chart(
         fig_cost,
@@ -821,19 +1640,6 @@ if chapter == CHAPTERS[0]:
     )
 
     with st.expander(f"See all {len(p)} projects", icon=":material/table_view:"):
-        table_df = (
-            p[["name_en", "category_en", "district", "cost", "approvals"]]
-            .rename(
-                columns={
-                    "name_en": "Project",
-                    "category_en": "Category",
-                    "district": "District",
-                    "cost": "Cost",
-                    "approvals": "Votes",
-                }
-            )
-            .sort_values("Votes", ascending=False)
-        )
         st.dataframe(
             table_df,
             hide_index=True,
@@ -849,131 +1655,56 @@ if chapter == CHAPTERS[0]:
 # CHAPTER 2: COST AND VOTES (Q1)
 # =============================================================================
 elif chapter == CHAPTERS[1]:
-    rho = stats.spearmanr(p.cost, p.approvals)[0]
+    c2 = ch2_static()
+    rho, city_higher = c2["rho"], c2["city_higher"]
+    bands, r2, bfull = c2["bands"], c2["r2"], c2["bfull"]
+    d_corr, top_d, bot_d = c2["d_corr"], c2["top_d"], c2["bot_d"]
+
     chapter_hero(
         "Does a higher price win more votes?",
-        f"Very little. Pricier projects attract slightly more votes (correlation {rho:.2f}). "
+        f"Very little. When comparing two projects, the pricier one gets more votes {city_higher:.0%} of the time "
+        f"(50% is a coin flip; correlation {rho:.2f}). "
         "Even so, the most popular project in Toulouse, bike parking with 590 votes, costs €12k.",
         HERO_TERRA,
     )
-
-    p_themes = p.assign(theme_short=p.category_en.map(lambda s: SHORT_THEMES.get(s, s)))
-    district_options = ["All 20 districts"] + [
-        f"{int(r.district_number)}. {r.district_name.split('/')[0].strip()}"
-        for r in dpop.sort_values("district_number").itertuples()
-    ]
-    district_id_map = {
-        f"{int(r.district_number)}. {r.district_name.split('/')[0].strip()}": int(r.district_number)
-        for r in dpop.itertuples()
-    }
 
     @st.fragment
     def cost_votes_explorer() -> None:
         chosen_district = st.selectbox(
             "Filter by district to test whether cost still tracks votes locally",
-            options=district_options,
+            options=c2["district_options"],
             index=0,
         )
-        if chosen_district == "All 20 districts":
-            sub = p_themes
-            title_txt = "Cost vs. votes (183 projects)"
-        else:
-            did = district_id_map[chosen_district]
-            sub = p_themes[p_themes.district_number == did]
-            title_txt = f"Cost vs. votes: {chosen_district}"
-
-        sub_rho = stats.spearmanr(sub.cost, sub.approvals)[0]
-        top_proj = sub.loc[sub.approvals.idxmax()]
-
-        fig_scatter = px.scatter(
-            sub,
-            x="cost",
-            y="approvals",
-            color="theme_short",
-            log_x=True,
-            color_discrete_sequence=THEME_COLORS,
-            hover_name="name_en",
-            custom_data=["district", "category_en"],
-            title=title_txt,
-            labels={"cost": "Cost (€)", "approvals": "Votes", "theme_short": ""},
-            height=490,
-        )
-        fig_scatter.update_layout(
-            margin=dict(t=136, l=8, r=14, b=36),
-            title=dict(y=0.98, yanchor="top"),
-            legend=dict(orientation="h", y=1.03, yanchor="bottom", x=0, xanchor="left", font=dict(size=12)),
-        )
-        fig_scatter.update_traces(
-            marker=dict(size=9 if len(sub) > 25 else 12, opacity=0.88),
-            hovertemplate=(
-                "<b>%{hovertext}</b><br>"
-                "%{customdata[1]}<br>"
-                "%{customdata[0]}<br>"
-                "Cost: €%{x:,.0f} | Votes: %{y:,}<extra></extra>"
-            ),
+        fig_scatter, n_sub, sub_rho, sub_pct, top_name, top_votes, top_cost = ch2_scatter_cached(
+            chosen_district
         )
         st.plotly_chart(
-            money_axis(fig_scatter),
+            fig_scatter,
             width="stretch",
             theme=None,
             config=PLOT_CONFIG,
             alt=f"Scatter plot of project cost on a log scale against votes for {chosen_district}, colored by category.",
         )
         st.caption(
-            f"Showing {len(sub)} projects (rank correlation {sub_rho:.2f}). "
-            f"Top project: “{top_proj.name_en}” ({int(top_proj.approvals):,} votes, {eur(top_proj.cost)}). "
+            f"Showing {n_sub} projects: the pricier project gets more votes **{sub_pct:.0%}** of the time "
+            f"(50% = no link; rank correlation {sub_rho:.2f}). "
+            f"Top project: “{top_name}” ({top_votes:,} votes, {eur(top_cost)}). "
             "Hover a dot for details, or click a category above to filter."
         )
 
     cost_votes_explorer()
 
     st.header("Smaller projects stretch every euro")
-    edges = [0, 10_000, 50_000, 150_000, 249_999, 250_000]
-    labels = ["Up to €10k", "€10–50k", "€50–150k", "€150–250k", "€250k cap"]
-    q = p.assign(
-        band=pd.cut(p.cost, edges, labels=labels, include_lowest=True),
-        per1k=p.approvals / (p.cost / 1000),
-    )
-    bands = q.groupby("band", observed=True).agg(avg=("approvals", "mean"), per1k=("per1k", "median"))
     left, right = st.columns(2)
-    fig_avg = (
-        px.bar(
-            bands.reset_index(),
-            x="band",
-            y="avg",
-            text_auto=".0f",
-            labels={"band": "Price tier", "avg": "Average votes"},
-            title="Average votes per project",
-            color_discrete_sequence=[OCHRE],
-            height=360,
-        )
-        .update_traces(hovertemplate="%{x}<br><b>%{y:.0f} average votes</b><extra></extra>")
-    )
     left.plotly_chart(
-        fig_avg,
+        c2["fig_avg"],
         width="stretch",
         theme=None,
         config=PLOT_CONFIG,
         alt="Bar chart showing €250k cap projects average more votes than smaller tiers.",
     )
-
-    fig_val = (
-        px.bar(
-            bands.reset_index(),
-            x="band",
-            y="per1k",
-            text_auto=".1f",
-            log_y=True,
-            labels={"band": "Price tier", "per1k": "Votes per €1,000"},
-            title="Votes earned per €1,000 spent",
-            color_discrete_sequence=[FOREST],
-            height=360,
-        )
-        .update_yaxes(tickvals=[0.5, 1, 2, 5, 10, 20])
-        .update_traces(hovertemplate="%{x}<br><b>%{y:.1f} votes per €1,000</b><extra></extra>")
-    )
     right.plotly_chart(
-        fig_val,
+        c2["fig_val"],
         width="stretch",
         theme=None,
         config=PLOT_CONFIG,
@@ -988,47 +1719,8 @@ elif chapter == CHAPTERS[1]:
     )
 
     st.header("District predicts more than price, but it is not the cause")
-    q["log_a"], q["log_c"] = np.log(q.approvals), np.log(q.cost)
-    fits = {
-        "Price": smf.ols("log_a ~ log_c", q).fit(),
-        "Category": smf.ols("log_a ~ C(category_en)", q).fit(),
-        "District": smf.ols("log_a ~ C(district_number)", q).fit(),
-        "All three": smf.ols("log_a ~ log_c + C(category_en) + C(district_number)", q).fit(),
-    }
-    r2 = {k: m.rsquared for k, m in fits.items()}
-    bfull = fits["All three"].params["log_c"]
-
-    r2df = pd.DataFrame(
-        {
-            "Factor": list(r2.keys()),
-            "Share explained": list(r2.values()),
-            "Label": [f"{v * 100:.0f}%" for v in r2.values()],
-        }
-    )
-    fig_r2 = (
-        px.bar(
-            r2df,
-            x="Share explained",
-            y="Factor",
-            orientation="h",
-            text="Label",
-            color="Factor",
-            color_discrete_map={
-                "Price": OCHRE,
-                "Category": SLATE,
-                "District": TERRACOTTA,
-                "All three": PLUM,
-            },
-            title="Share of vote differences explained",
-            labels={"Factor": "", "Share explained": "Share explained"},
-            height=320,
-        )
-        .update_layout(showlegend=False)
-        .update_xaxes(tickformat=".0%", range=[0, 0.4])
-        .update_traces(hovertemplate="%{y}<br><b>%{x:.1%} explained</b><extra></extra>")
-    )
     st.plotly_chart(
-        fig_r2,
+        c2["fig_r2"],
         width="stretch",
         theme=None,
         config=PLOT_CONFIG,
@@ -1050,27 +1742,6 @@ elif chapter == CHAPTERS[1]:
     )
 
     st.header("Does district size explain the vote gap?")
-    d_votes = (
-        p.groupby(["district_number", "district"])
-        .agg(projects=("project_id", "count"), votes=("approvals", "sum"))
-        .reset_index()
-        .merge(dpop, on="district_number", how="left")
-    )
-    total_votes = int(d_votes["votes"].sum())
-    d_votes["vote_share"] = d_votes["votes"] / total_votes
-    d_votes["ratio"] = d_votes["vote_share"] / d_votes["population_share"]
-    d_votes["short_label"] = (
-        d_votes["district_number"].astype(str)
-        + ". "
-        + d_votes["district_name"].str.split("/").str[0].str.strip()
-    )
-    d_votes["standing"] = np.where(
-        d_votes["ratio"] >= 1.0, "Above population share", "Below population share"
-    )
-    d_corr = stats.pearsonr(d_votes["population_share"], d_votes["votes"])[0]
-    top_d = d_votes.loc[d_votes["ratio"].idxmax()]
-    bot_d = d_votes.loc[d_votes["ratio"].idxmin()]
-
     p1, p2, p3 = st.columns(3)
     p1.metric(
         "Toulouse population (2024)",
@@ -1106,141 +1777,25 @@ elif chapter == CHAPTERS[1]:
             required=True,
             label_visibility="collapsed",
         )
-
         if view == "Scatter":
-            highlight_ids = {1, 3, 4, 6, 8, 17}
-            d_plot = d_votes.assign(
-                label=np.where(
-                    d_votes["district_number"].isin(highlight_ids),
-                    d_votes["short_label"],
-                    "",
-                )
-            )
-            fig_dp = px.scatter(
-                d_plot,
-                x="population_share",
-                y="votes",
-                color="standing",
-                symbol="standing",
-                text="label",
-                hover_name="district_name",
-                custom_data=["population_share", "vote_share", "ratio", "projects", "population_est_2024"],
-                color_discrete_map={
-                    "Above population share": FOREST,
-                    "Below population share": TERRACOTTA,
-                },
-                symbol_map={
-                    "Above population share": "circle",
-                    "Below population share": "diamond",
-                },
-                labels={
-                    "population_share": "Share of population",
-                    "votes": "Votes",
-                    "standing": "",
-                },
-                title="District population vs. votes",
-                height=440,
-            )
-            max_share = float(d_votes["population_share"].max()) * 1.18
-            fig_dp.add_trace(
-                go.Scatter(
-                    x=[0, max_share],
-                    y=[0, max_share * total_votes],
-                    mode="lines",
-                    name="Equal share (1.0×)",
-                    line=dict(color=LINE, dash="dash", width=1.5),
-                    hoverinfo="skip",
-                )
-            )
-            fig_dp.update_layout(margin=dict(t=96, l=8, r=24, b=36))
-            fig_dp.update_traces(
-                selector=dict(mode="markers+text"),
-                marker=dict(size=10, opacity=0.9),
-                textposition="top left",
-                textfont=dict(size=11, color=TEXT),
-                cliponaxis=False,
-                hovertemplate=(
-                    "<b>%{hovertext}</b><br>"
-                    "Pop. share: %{customdata[0]:.1%} (~%{customdata[4]:,} residents)<br>"
-                    "Votes: %{y:,} (%{customdata[1]:.1%} of all votes)<br>"
-                    "Vote-to-pop ratio: <b>%{customdata[2]:.2f}×</b> | Projects: %{customdata[3]}<extra></extra>"
-                ),
-            )
-            fig_dp.update_xaxes(tickformat=".0%", range=[0.015, max_share])
-            fig_dp.update_yaxes(range=[0, int(d_votes["votes"].max() * 1.18)])
             st.plotly_chart(
-                fig_dp,
+                c2["fig_dp"],
                 width="stretch",
                 theme=None,
                 config=PLOT_CONFIG,
                 alt="Scatter plot of each Toulouse district's population share against votes received, with a dashed proportional parity line showing central districts well above parity and Mirail far below.",
             )
-
         elif view == "All 20 ranked":
-            ranked = d_votes.sort_values("ratio", ascending=True).copy()
-            ranked["ratio_label"] = ranked["ratio"].map(lambda v: f"{v:.2f}×")
-            fig_rank = (
-                px.bar(
-                    ranked,
-                    x="ratio",
-                    y="short_label",
-                    orientation="h",
-                    text="ratio_label",
-                    color="standing",
-                    custom_data=["population_share", "vote_share", "votes"],
-                    color_discrete_map={
-                        "Above population share": FOREST,
-                        "Below population share": TERRACOTTA,
-                    },
-                    labels={"short_label": "", "ratio": "Vote / pop ratio", "standing": ""},
-                    title="Vote share vs. population (1.0× = equal)",
-                    height=600,
-                )
-                .add_vline(x=1.0, line_dash="dash", line_color=LINE, line_width=1.5)
-                .update_layout(margin=dict(t=88, l=8, r=28, b=36))
-                .update_yaxes(automargin=True, dtick=1, tickfont=dict(size=11))
-                .update_xaxes(ticksuffix="×", range=[0, 2.05])
-                .update_traces(
-                    textposition="outside",
-                    cliponaxis=False,
-                    textfont=dict(size=11),
-                    hovertemplate=(
-                        "<b>%{y}</b><br>"
-                        "Vote-to-pop ratio: <b>%{x:.2f}×</b><br>"
-                        "Pop. share: %{customdata[0]:.1%} | Vote share: %{customdata[1]:.1%} (%{customdata[2]:,} votes)<extra></extra>"
-                    ),
-                )
-            )
             st.plotly_chart(
-                fig_rank,
+                c2["fig_rank"],
                 width="stretch",
                 theme=None,
                 config=PLOT_CONFIG,
                 alt="Horizontal bar chart ranking all 20 Toulouse districts by vote share divided by population share, from Les Chalets at 1.56x down to Mirail at 0.32x.",
             )
-
         else:
-            tbl = (
-                d_votes.sort_values("ratio", ascending=False)[
-                    ["short_label", "population_share", "population_est_2024", "votes", "vote_share", "ratio"]
-                ]
-                .assign(
-                    population_share=lambda df: df["population_share"] * 100,
-                    vote_share=lambda df: df["vote_share"] * 100,
-                )
-                .rename(
-                    columns={
-                        "short_label": "District",
-                        "population_share": "Pop. share",
-                        "population_est_2024": "Est. 2024 pop.",
-                        "votes": "Votes",
-                        "vote_share": "Vote share",
-                        "ratio": "Vote / pop",
-                    }
-                )
-            )
             st.dataframe(
-                tbl,
+                c2["tbl"],
                 hide_index=True,
                 width="stretch",
                 column_config={
@@ -1256,7 +1811,7 @@ elif chapter == CHAPTERS[1]:
     district_pop_section()
 
     st.caption(
-        f"Larger districts tend to draw more votes (r = {d_corr:.2f}), yet participation is uneven. "
+        f"Larger districts tend to draw more votes (population explains {d_corr**2:.0%} of the difference; r = {d_corr:.2f}), yet participation is uneven. "
         f"{top_d['short_label']} holds {top_d['population_share']:.1%} of Toulouse’s population and wins "
         f"{top_d['vote_share']:.1%} of all votes ({top_d['ratio']:.2f}×). "
         f"{bot_d['short_label']} holds {bot_d['population_share']:.1%} of residents and gets "
@@ -1268,51 +1823,13 @@ elif chapter == CHAPTERS[1]:
 
     @st.fragment
     def big_project_tester() -> None:
-        thresholds = {
-            "€50k+": ("projects over €50k", lambda c: c > 50_000),
-            "€100k+": ("projects over €100k", lambda c: c > 100_000),
-            "€150k+": ("projects over €150k", lambda c: c > 150_000),
-            "€250k": ("projects at the €250k cap", lambda c: c >= 250_000),
-        }
         tier = st.segmented_control(
             "Test what counts as a big project",
-            options=list(thresholds.keys()),
+            options=["€50k+", "€100k+", "€150k+", "€250k"],
             default="€150k+",
             required=True,
         )
-        tier_desc, pred = thresholds[tier]
-        n_tier = b.project_ids.map(lambda ids: sum(pred(cost_lookup[i]) for i in ids))
-        k_tier = int(p.cost.map(pred).sum())
-        obs = n_tier.value_counts(normalize=True).reindex(range(4), fill_value=0)
-        exp = pd.Series(stats.hypergeom(len(p), k_tier, 3).pmf(range(4)), index=range(4))
-        x_label = f"{tier} picks on a ballot"
-        ballot_df = (
-            pd.DataFrame({"Real ballots": obs, "Random picks": exp})
-            .rename_axis(x_label)
-            .reset_index()
-            .melt(x_label, var_name="Source", value_name="Share of ballots")
-        )
-        fig_big = (
-            px.bar(
-                ballot_df,
-                x=x_label,
-                y="Share of ballots",
-                color="Source",
-                barmode="group",
-                text_auto=".0%",
-                color_discrete_map={"Real ballots": FOREST, "Random picks": NOT_BUILT},
-                labels={"Source": ""},
-                title=f"{tier} projects per 3-pick ballot",
-                height=380,
-            )
-            .update_yaxes(tickformat=".0%", range=[0, float(ballot_df["Share of ballots"].max()) * 1.2])
-            .update_xaxes(dtick=1)
-            .update_traces(
-                textposition="outside",
-                cliponaxis=False,
-                hovertemplate="%{fullData.name}<br>%{x} projects: <b>%{y:.1%}</b><extra></extra>",
-            )
-        )
+        fig_big, tier_desc, k_tier, more_tier, any_tier = ch2_ballot_tier_cached(tier)
         st.plotly_chart(
             fig_big,
             width="stretch",
@@ -1320,8 +1837,6 @@ elif chapter == CHAPTERS[1]:
             config=PLOT_CONFIG,
             alt=f"Grouped bar chart showing real ballots include {tier_desc} more frequently than random selection predicts.",
         )
-        more_tier = n_tier.mean() / (3 * k_tier / len(p)) - 1
-        any_tier = (n_tier >= 1).mean()
         st.caption(
             f"Voters pick {tier_desc} {more_tier:+.0%} more often than chance ({k_tier} of {len(p)} projects). "
             f"{any_tier:.0%} of all ballots include at least one."
@@ -1329,8 +1844,7 @@ elif chapter == CHAPTERS[1]:
 
     big_project_tester()
 
-    n_big_150 = b.project_ids.map(lambda ids: sum(cost_lookup[i] > 150_000 for i in ids))
-    more = n_big_150.mean() / (3 * int((p.cost > 150_000).sum()) / len(p)) - 1
+    more = c2["more_150"]
     st.success(
         f"Price has a small link to votes. Voters pick €150k+ projects **{more:.0%} more often** "
         f"than chance, and doubling price goes with **{100 * (2 ** bfull - 1):.0f}% more votes**. "
@@ -1350,45 +1864,13 @@ elif chapter == CHAPTERS[1]:
 # CHAPTER 3: THE CURRENT RULE (Q2 PART 1)
 # =============================================================================
 elif chapter == CHAPTERS[2]:
-    d0 = dist.loc[CUR]
-    ordered_p = p.assign(_pid=p["project_id"].astype(int)).sort_values(
-        ["votes", "cost", "_pid"], ascending=[False, True, True]
-    )
-    greedy_order, _spent = [], 0.0
-    for _r in ordered_p.itertuples():
-        if _spent + _r.cost <= B:
-            greedy_order.append(_r.project_id)
-            _spent += _r.cost
-    greedy_seq = p.set_index("project_id").loc[greedy_order].reset_index()
-    p_view = p.assign(
-        Status=p.project_id.isin(greedy_order).map({True: "Funded", False: "Not funded"})
-    )
-    big = p_view[(p_view.Status == "Funded") & (p_view.cost >= 200_000)]
-    small_built = p_view[(p_view.Status == "Funded") & (p_view.cost < 200_000)]
-    dropped = p_view[p_view.Status == "Not funded"]
-    dropped_cheap = dropped[dropped.cost <= 50_000]
-
-    by_d = (
-        p_view.groupby("district_number")
-        .agg(
-            proposed=("project_id", "count"),
-            built=("Status", lambda s: int((s == "Funded").sum())),
-            spent=("cost", lambda s: float(s[p_view.loc[s.index, "Status"] == "Funded"].sum())),
-        )
-        .reset_index()
-        .merge(dpop[["district_number", "district_name", "population_est_2024"]], on="district_number")
-    )
-    by_d["clean_name"] = (
-        by_d["district_name"].str.split("/").str[0].str.strip().str.replace(" -", "-", regex=False)
-    )
-    by_d["short"] = by_d["district_number"].astype(str) + ". " + by_d["clean_name"]
-    zero_districts = by_d[by_d["built"] == 0].sort_values("district_number")
-    zero_names = " and ".join(f"**{r.clean_name}**" for r in zero_districts.itertuples())
-    zero_names_plain = " and ".join(
-        f"District {int(r.district_number)} ({r.clean_name})" for r in zero_districts.itertuples()
-    )
-    zero_pop = int(zero_districts["population_est_2024"].sum())
-    top_funded_d = by_d.loc[by_d["spent"].idxmax()]
+    c3 = ch3_static()
+    d0 = c3["d0"]
+    greedy_seq = c3["greedy_seq"]
+    big, dropped, dropped_cheap = c3["big"], c3["dropped"], c3["dropped_cheap"]
+    zero_districts = c3["zero_districts"]
+    zero_names, zero_names_plain, zero_pop = c3["zero_names"], c3["zero_names_plain"], c3["zero_pop"]
+    top_funded_d = c3["top_funded_d"]
 
     chapter_hero(
         "Why the current rule isn’t fair",
@@ -1419,12 +1901,7 @@ elif chapter == CHAPTERS[2]:
             required=True,
         )
         k = stops[stage]
-        sub = greedy_seq.iloc[:k]
-        big_spent = float(sub.loc[sub.cost >= 200_000, "cost"].sum())
-        small_spent = float(sub.loc[sub.cost < 200_000, "cost"].sum())
-        rem = max(0.0, B - big_spent - small_spent)
-        n_big_sub = int((sub.cost >= 200_000).sum())
-        n_small_sub = k - n_big_sub
+        fig_drain, big_spent, small_spent, rem, n_big_sub, n_small_sub = ch3_drain_cached(k)
 
         b1, b2, b3 = st.columns(3)
         b1.metric(
@@ -1448,45 +1925,6 @@ elif chapter == CHAPTERS[2]:
             border=True,
             height="stretch",
         )
-
-        bar_df = pd.DataFrame(
-            {
-                "Group": ["€200k+ projects", "Projects under €200k", "Budget left"],
-                "Amount (€M)": [big_spent / 1e6, small_spent / 1e6, rem / 1e6],
-                "Label": [
-                    f"{eur(big_spent)} ({big_spent / B:.0%})" if big_spent > 0 else "",
-                    f"{eur(small_spent)} ({small_spent / B:.0%})" if small_spent > 0 else "",
-                    f"{eur(rem)} left" if rem > 0 else "",
-                ],
-                "Row": ["€8M budget"] * 3,
-            }
-        )
-        fig_drain = (
-            px.bar(
-                bar_df,
-                x="Amount (€M)",
-                y="Row",
-                color="Group",
-                orientation="h",
-                text="Label",
-                color_discrete_map={
-                    "€200k+ projects": TERRACOTTA,
-                    "Projects under €200k": FOREST,
-                    "Budget left": GRID,
-                },
-                labels={"Group": ""},
-                title=f"€8M split ({k} funded)",
-                height=215,
-            )
-            .update_layout(barmode="stack", margin=dict(t=88, l=8, r=14, b=28))
-            .update_xaxes(range=[0, 8.05], tickprefix="€", ticksuffix="M", title="")
-            .update_yaxes(showticklabels=False, title="")
-            .update_traces(
-                textposition="inside",
-                insidetextanchor="middle",
-                hovertemplate="%{fullData.name}: <b>€%{x:.2f}M</b><extra></extra>",
-            )
-        )
         st.plotly_chart(
             fig_drain,
             width="stretch",
@@ -1503,32 +1941,8 @@ elif chapter == CHAPTERS[2]:
         f"Once the €8M is gone, **{len(dropped_cheap)} affordable projects** (€50k or less) are left unbuilt. "
         f"Together, dropped projects carry **{int(dropped.approvals.sum()):,} votes**."
     )
-    fig_status = px.scatter(
-        p_view,
-        x="cost",
-        y="approvals",
-        color="Status",
-        symbol="Status",
-        log_x=True,
-        hover_name="name_en",
-        custom_data=["district", "Status"],
-        labels={"cost": "Cost (€)", "approvals": "Votes", "Status": ""},
-        color_discrete_map={"Funded": FOREST, "Not funded": NOT_BUILT},
-        symbol_map={"Funded": "circle", "Not funded": "x-thin-open"},
-        title="Funded vs. dropped projects",
-        height=390,
-    )
-    fig_status.update_traces(
-        marker=dict(size=9, line=dict(width=1.5)),
-        hovertemplate=(
-            "<b>%{hovertext}</b><br>"
-            "%{customdata[0]}<br>"
-            "Status: <b>%{customdata[1]}</b><br>"
-            "Cost: €%{x:,.0f} | Votes: %{y:,}<extra></extra>"
-        ),
-    )
     st.plotly_chart(
-        money_axis(fig_status),
+        c3["fig_status"],
         width="stretch",
         theme=None,
         config=PLOT_CONFIG,
@@ -1545,69 +1959,8 @@ elif chapter == CHAPTERS[2]:
         f"Under the current rule, **{top_funded_d['clean_name']}** gets **{eur(top_funded_d['spent'])}** (more than double).  \n"
         f"{zero_names} get **€0**."
     )
-    d_chart = by_d.sort_values("spent", ascending=True).copy()
-    d_chart["Tier"] = np.where(
-        d_chart["spent"] == 0,
-        "€0",
-        np.where(d_chart["spent"] >= 400_000, "€400k+", "Under €400k"),
-    )
-    d_chart["Spend label"] = d_chart["spent"].map(lambda v: "€0" if v == 0 else eur(v))
-    fig_dist_spend = (
-        px.bar(
-            d_chart,
-            x="spent",
-            y="short",
-            orientation="h",
-            text="Spend label",
-            color="Tier",
-            custom_data=["built", "proposed", "population_est_2024"],
-            color_discrete_map={
-                "€400k+": FOREST,
-                "Under €400k": OCHRE,
-                "€0": TERRACOTTA,
-            },
-            labels={"short": "", "spent": "Funded (€)", "Tier": ""},
-            title="Budget funded per district",
-            height=640,
-        )
-        .add_vline(
-            x=400_000,
-            line_dash="dash",
-            line_color=MUTED,
-            line_width=2,
-        )
-        .add_annotation(
-            x=415_000,
-            y=0.04,
-            yref="paper",
-            yanchor="bottom",
-            xanchor="left",
-            text="€400k equal share",
-            showarrow=False,
-            font=dict(size=11, color=MUTED),
-            bgcolor=CARD,
-            borderpad=3,
-        )
-        .update_layout(
-            margin=dict(t=106, l=8, r=28, b=36),
-            title=dict(y=0.985, yanchor="top"),
-            legend=dict(orientation="h", y=1.01, yanchor="bottom", x=0, xanchor="left", font=dict(size=12)),
-        )
-        .update_yaxes(automargin=True, dtick=1, tickfont=dict(size=11))
-        .update_xaxes(tickprefix="€", range=[0, float(d_chart["spent"].max()) * 1.32])
-        .update_traces(
-            textposition="outside",
-            cliponaxis=False,
-            textfont=dict(size=11),
-            hovertemplate=(
-                "<b>%{y}</b><br>"
-                "Funded: <b>€%{x:,.0f}</b> (%{customdata[0]} of %{customdata[1]} projects)<br>"
-                "Est. 2024 population: %{customdata[2]:,}<extra></extra>"
-            ),
-        )
-    )
     st.plotly_chart(
-        fig_dist_spend,
+        c3["fig_dist_spend"],
         width="stretch",
         theme=None,
         config=PLOT_CONFIG,
@@ -1619,9 +1972,7 @@ elif chapter == CHAPTERS[2]:
 
     # ---- Step 4: Uneven outcomes for voters ----
     st.header(f"4. {int(d0[0]):,} voters get nothing. {int(d0[3]):,} get all three.")
-    st.markdown(
-        "Every resident casts three votes. Outcomes are nowhere near equal."
-    )
+    st.markdown("Every resident casts three votes. Outcomes are nowhere near equal.")
     v1, v2, v3 = st.columns(3)
     v1.metric(
         "Voters with 0 picks",
@@ -1644,57 +1995,20 @@ elif chapter == CHAPTERS[2]:
         border=True,
         height="stretch",
     )
-
-    picks_df = pd.DataFrame(
-        {
-            "Picks funded": [0, 1, 2, 3],
-            "Voters": [int(d0[k]) for k in [0, 1, 2, 3]],
-            "Share of voters": [d0[k] / len(b) for k in [0, 1, 2, 3]],
-        }
-    )
-    picks_df["Bar label"] = [
-        f"{s:.0%} ({v:,})" for s, v in zip(picks_df["Share of voters"], picks_df["Voters"])
-    ]
-    fig_picks = (
-        px.bar(
-            picks_df,
-            x="Picks funded",
-            y="Share of voters",
-            text="Bar label",
-            custom_data=["Voters"],
-            title="How many picks each voter gets",
-            color_discrete_sequence=[TERRACOTTA],
-            height=360,
-        )
-        .update_yaxes(tickformat=".0%", range=[0, float(picks_df["Share of voters"].max()) * 1.18])
-        .update_xaxes(dtick=1)
-        .update_traces(
-            textposition="outside",
-            hovertemplate="%{x} picks funded<br><b>%{y:.1%} (%{customdata[0]:,} voters)</b><extra></extra>",
-        )
-    )
     st.plotly_chart(
-        fig_picks,
+        c3["fig_picks"],
         width="stretch",
         theme=None,
         config=PLOT_CONFIG,
-        alt=(
-            "Bar chart of funded picks per voter under the current rule: "
-            + ", ".join(
-                f"{r['Share of voters']:.0%} ({r['Voters']:,}) get {r['Picks funded']}"
-                for _, r in picks_df.iterrows()
-            )
-            + "."
-        ),
+        alt=c3["picks_alt"],
     )
 
     st.header("Check any project")
-    sorted_projects = p.sort_values("name_en")
     pick = st.selectbox(
         "Search all 183 projects",
-        sorted_projects.project_id,
+        c3["sorted_ids"],
         index=None,
-        format_func=dict(zip(p.project_id, p.name_en)).get,
+        format_func=c3["id_to_name"].get,
         placeholder="Search by name, like “bike”, “tree”, or “park”…",
     )
     if pick is not None:
@@ -1762,22 +2076,8 @@ else:
     )
 
     # ---- Section 2: Where the money shifts per district ----
+    _, fig_h2h, fig_cpv, show = ch4_static()
     st.header("Where the money shifts")
-    df_shift = p[["project_id", "district_number", "cost"]].merge(funded, on="project_id")
-    for k_col in [CUR, STRICT, PROP]:
-        df_shift[f"{k_col}_eur"] = np.where(df_shift[k_col] == 1, df_shift["cost"], 0.0)
-    dist_shift = (
-        df_shift.groupby("district_number", as_index=False)[[f"{CUR}_eur", f"{STRICT}_eur", f"{PROP}_eur"]]
-        .sum()
-        .merge(dpop[["district_number", "district_name", "population_est_2024"]], on="district_number")
-    )
-    dist_shift["clean_name"] = (
-        dist_shift["district_name"].str.split("/").str[0].str.strip().str.replace(" -", "-", regex=False)
-    )
-    dist_shift["short"] = dist_shift["district_number"].astype(str) + ". " + dist_shift["clean_name"]
-    dist_shift["delta_prop"] = dist_shift[f"{PROP}_eur"] - dist_shift[f"{CUR}_eur"]
-    dist_shift["delta_strict"] = dist_shift[f"{STRICT}_eur"] - dist_shift[f"{CUR}_eur"]
-
     st.markdown(
         "Money shifts from the busiest districts to neighborhoods that got little or nothing.  \n"
         "**Mirail-Université** gains **+€403k**. **Lapujade** gains **+€383k**. **Croix-de-Pierre** gains **+€380k**."
@@ -1792,46 +2092,8 @@ else:
             required=True,
             label_visibility="collapsed",
         )
-        col_delta = "delta_prop" if mode.startswith("€400k +") else "delta_strict"
-        col_new = f"{PROP}_eur" if mode.startswith("€400k +") else f"{STRICT}_eur"
-        s_df = dist_shift.sort_values(col_delta, ascending=True).copy()
-        s_df["Direction"] = np.where(s_df[col_delta] >= 0, "Gains budget", "Gives ground")
-        s_df["Delta label"] = s_df[col_delta].map(
-            lambda v: f"+{eur(v)}" if v > 0 else eur(v) if v < 0 else "€0"
-        )
-        max_abs = float(s_df[col_delta].abs().max()) * 1.75
-        fig_shift = (
-            px.bar(
-                s_df,
-                x=col_delta,
-                y="short",
-                orientation="h",
-                text="Delta label",
-                color="Direction",
-                custom_data=[f"{CUR}_eur", col_new],
-                color_discrete_map={"Gains budget": FOREST, "Gives ground": TERRACOTTA},
-                labels={"short": "", col_delta: "Change vs. today (€)", "Direction": ""},
-                title="Budget change per district",
-                height=620,
-            )
-            .add_vline(x=0, line_color=TEXT, line_width=1.5)
-            .update_layout(margin=dict(t=86, l=8, r=24, b=32))
-            .update_yaxes(automargin=True, dtick=1, tickfont=dict(size=11))
-            .update_xaxes(tickprefix="€", range=[-max_abs, max_abs])
-            .update_traces(
-                textposition="outside",
-                cliponaxis=False,
-                textfont=dict(size=10),
-                hovertemplate=(
-                    "<b>%{y}</b><br>"
-                    "Current rule: €%{customdata[0]:,.0f}<br>"
-                    "With €400k rule: €%{customdata[1]:,.0f}<br>"
-                    "Change: <b>€%{x:+,.0f}</b><extra></extra>"
-                ),
-            )
-        )
         st.plotly_chart(
-            fig_shift,
+            ch4_shift_cached(mode),
             width="stretch",
             theme=None,
             config=PLOT_CONFIG,
@@ -1881,43 +2143,6 @@ else:
         border=True,
         height="stretch",
     )
-
-    comp_rows_v = []
-    for key in [CUR, PROP]:
-        for k_picks in [0, 1, 2, 3]:
-            v_cnt = int(dist.loc[key, k_picks])
-            share = v_cnt / len(b)
-            comp_rows_v.append(
-                {
-                    "Rule": NAMES[key],
-                    "Picks funded": k_picks,
-                    "Share of voters": share,
-                    "Voters": v_cnt,
-                    "Label": f"{share:.0%}<br>({v_cnt:,})",
-                }
-            )
-    comp_v_df = pd.DataFrame(comp_rows_v)
-    fig_h2h = (
-        px.bar(
-            comp_v_df,
-            x="Picks funded",
-            y="Share of voters",
-            color="Rule",
-            barmode="group",
-            text="Label",
-            custom_data=["Voters"],
-            color_discrete_map=RULE_COLORS,
-            title="Current rule vs. €400k per district",
-            height=400,
-        )
-        .update_yaxes(tickformat=".0%", range=[0, 0.56])
-        .update_xaxes(dtick=1)
-        .update_traces(
-            textposition="outside",
-            cliponaxis=False,
-            hovertemplate="%{fullData.name}<br>%{x} picks: <b>%{y:.1%} (%{customdata[0]:,} voters)</b><extra></extra>",
-        )
-    )
     st.plotly_chart(
         fig_h2h,
         width="stretch",
@@ -1961,36 +2186,6 @@ else:
         border=True,
         height="stretch",
     )
-
-    cpv_df = pd.DataFrame(
-        {
-            "Rule": ["Current rule", "€400k / district"],
-            "Cost per vote (€)": [g["Cost per vote"], prop_row["Cost per vote"]],
-            "Label": [eur(g["Cost per vote"]), eur(prop_row["Cost per vote"])],
-        }
-    )
-    fig_cpv = (
-        px.bar(
-            cpv_df,
-            x="Cost per vote (€)",
-            y="Rule",
-            orientation="h",
-            text="Label",
-            color="Rule",
-            color_discrete_map={"Current rule": TERRACOTTA, "€400k / district": FOREST},
-            labels={"Rule": "", "Cost per vote (€)": "€ per vote"},
-            title="Cost per vote (lower is better)",
-            height=225,
-        )
-        .update_layout(showlegend=False, margin=dict(t=56, l=8, r=28, b=28))
-        .update_yaxes(automargin=True)
-        .update_xaxes(tickprefix="€", range=[0, float(cpv_df["Cost per vote (€)"].max()) * 1.34])
-        .update_traces(
-            textposition="outside",
-            cliponaxis=False,
-            hovertemplate="%{y}<br><b>€%{x:,.0f} per vote</b><extra></extra>",
-        )
-    )
     st.plotly_chart(
         fig_cpv,
         width="stretch",
@@ -2012,65 +2207,14 @@ else:
             format="€%.1fM",
             help="Each district gets 1/20 of the budget first, with leftovers spent citywide.",
         )
-        per_d_k = (budget_m * 1000) / 20
-        df_live = live_results(budget_m * 1e6).assign(
-            ShortRule=lambda d: d["Rule"].map(
-                {NAMES[CUR]: "Current rule", NAMES[PROP]: "€400k / district"}
-            )
-        )
-        short_colors = {"Current rule": TERRACOTTA, "€400k / district": FOREST}
+        fig_proj, fig_reach = ch4_sim_cached(budget_m)
         left, right = st.columns(2)
-        fig_proj = (
-            px.bar(
-                df_live,
-                x="Projects built",
-                y="ShortRule",
-                orientation="h",
-                text_auto=True,
-                labels={"ShortRule": "", "Projects built": "Projects"},
-                color="ShortRule",
-                color_discrete_map=short_colors,
-                title=f"Projects (€{per_d_k:.0f}k/district)",
-                height=240,
-            )
-            .update_layout(showlegend=False, margin=dict(t=48, l=8, r=24, b=16))
-            .update_yaxes(automargin=True)
-            .update_xaxes(range=[0, float(df_live["Projects built"].max()) * 1.22])
-            .update_traces(
-                textposition="outside",
-                cliponaxis=False,
-                hovertemplate="%{y}<br><b>%{x} projects built</b><extra></extra>",
-            )
-        )
         left.plotly_chart(
             fig_proj,
             width="stretch",
             theme=None,
             config=PLOT_CONFIG,
             alt=f"Horizontal bar chart comparing projects built under Current rule versus €400k per district at €{budget_m:.1f} million.",
-        )
-
-        fig_reach = (
-            px.bar(
-                df_live,
-                x="Voters reached",
-                y="ShortRule",
-                orientation="h",
-                text_auto=".1%",
-                labels={"ShortRule": "", "Voters reached": "Share reached"},
-                color="ShortRule",
-                color_discrete_map=short_colors,
-                title="Voters reached (≥1 pick)",
-                height=240,
-            )
-            .update_layout(showlegend=False, margin=dict(t=56, l=8, r=28, b=24))
-            .update_xaxes(tickformat=".0%", range=[0, 1.24])
-            .update_yaxes(automargin=True)
-            .update_traces(
-                textposition="outside",
-                cliponaxis=False,
-                hovertemplate="%{y}<br><b>%{x:.1%} of voters reached</b><extra></extra>",
-            )
         )
         right.plotly_chart(
             fig_reach,
@@ -2084,27 +2228,6 @@ else:
 
     # ---- Section 4: Full summary table ----
     st.header("Side-by-side summary at €8M")
-    short_names = {
-        CUR: "Current rule",
-        STRICT: "Strict €400k",
-        PROP: "€400k + leftovers",
-    }
-    show = comp.copy()
-    show.index = [short_names[k] for k in show.index]
-    show.index.name = "Rule"
-    show = show[
-        ["Projects", "Districts", "At least 1 pick", "All 3 picks", "Zero voters", "Cost per vote"]
-    ].copy()
-    for pct_col in ["At least 1 pick", "All 3 picks"]:
-        show[pct_col] = show[pct_col] * 100
-    show = show.rename(
-        columns={
-            "At least 1 pick": "≥1 pick",
-            "All 3 picks": "All 3",
-            "Zero voters": "0 picks",
-            "Cost per vote": "Cost / vote",
-        }
-    )
     st.dataframe(
         show,
         width="stretch",
