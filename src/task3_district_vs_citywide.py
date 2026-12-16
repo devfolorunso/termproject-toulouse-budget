@@ -26,9 +26,17 @@ def allocate_district_first(df: pd.DataFrame, total_budget: float, rollover: boo
     return funded
 
 
+def classify_voter_district(ballot_districts: list[str]) -> str:
+    if not ballot_districts:
+        return "Unknown"
+    counts = pd.Series(ballot_districts).value_counts()
+    if len(counts) > 1 and counts.iloc[0] == counts.iloc[1]:
+        return "Cross-district (no majority)"
+    return str(counts.index[0])
+
+
 def main() -> None:
     meta, projects, votes = load_pb_file()
-    print("META:", meta)
     budget = float(meta["budget"])
 
     f_city = run_greedy(projects, budget)
@@ -67,13 +75,13 @@ def main() -> None:
         bd = [p2d[p] for p in b if p in p2d]
         rows.append({
             "voter_id": r.voter_id,
-            "primary_district": pd.Series(bd).mode().iloc[0] if bd else "Unknown",
+            "primary_district": classify_voter_district(bd),
             "n_unique_districts": len(set(bd)),
             "u_city": uc, "u_dist": ud, "u_roll": ur,
             "diff_strict": ud - uc, "diff_roll": ur - uc,
         })
     ve = pd.DataFrame(rows)
-    ve.groupby("primary_district", as_index=False).agg(
+    v_sum = ve.groupby("primary_district", as_index=False).agg(
         voters=("voter_id", "count"),
         mean_u_city=("u_city", "mean"),
         mean_u_dist=("u_dist", "mean"),
@@ -82,33 +90,9 @@ def main() -> None:
         pct_rep_dist=("u_dist", lambda s: (s >= 1).mean() * 100),
         pct_gain_strict=("diff_strict", lambda s: (s > 0).mean() * 100),
         pct_lose_strict=("diff_strict", lambda s: (s < 0).mean() * 100),
-    ).sort_values("voters", ascending=False).to_csv(out / "voter_impact_by_district.csv", index=False)
-
-    print("\n=== RESUMEN GLOBAL ===")
-    for lbl, fset in [("Citywide Greedy", f_city), ("District-First (400k)", f_dist), ("District-First + Rollover", f_roll)]:
-        sub = projects[projects["project_id"].isin(fset)]
-        print(f"{lbl:26s} | Proy: {len(sub):2d} | Gastado: {sub['cost'].sum():10,.0f} € | Votos: {sub['votes'].sum():6,d}")
-
-    print("\n=== IMPACTO EN VOTANTES (7,260) ===")
-    for k, v in {
-        "mean_u_city": ve["u_city"].mean(),
-        "mean_u_dist_strict": ve["u_dist"].mean(),
-        "mean_u_dist_rollover": ve["u_roll"].mean(),
-        "pct_rep_city": (ve["u_city"] >= 1).mean() * 100,
-        "pct_rep_dist_strict": (ve["u_dist"] >= 1).mean() * 100,
-        "pct_rep_dist_rollover": (ve["u_roll"] >= 1).mean() * 100,
-        "pct_single_district_voters": (ve["n_unique_districts"] == 1).mean() * 100,
-        "gain_strict": int((ve["diff_strict"] > 0).sum()),
-        "lose_strict": int((ve["diff_strict"] < 0).sum()),
-        "tie_strict": int((ve["diff_strict"] == 0).sum()),
-        "gain_rollover": int((ve["diff_roll"] > 0).sum()),
-        "lose_rollover": int((ve["diff_roll"] < 0).sum()),
-        "tie_rollover": int((ve["diff_roll"] == 0).sum()),
-    }.items():
-        print(f"{k:28s}: {v:.2f}" if isinstance(v, float) else f"{k:28s}: {v}")
-
-    print("\n=== TABLA POR DISTRITO ===")
-    print(d_sum[["district", "n_projects", "total_votes", "city_projects", "dist_projects", "city_eur", "dist_eur", "delta_eur_strict_vs_city"]].to_string(index=False))
+    ).sort_values("voters", ascending=False)
+    v_sum.to_csv(out / "voter_impact_by_district.csv", index=False)
+    print(v_sum.to_string(index=False))
 
 
 if __name__ == "__main__":
