@@ -6,3 +6,5 @@ seaborn>=0.13.0
 jupyter>=1.0.0
 requests>=2.31.0
 statsmodels
+streamlit>=1.40
+plotly>=5.20

@@ -1,0 +1,86 @@
+[theme]
+base = "light"
+primaryColor = "#AE3821"
+backgroundColor = "#FAF6F0"
+secondaryBackgroundColor = "#F2EAE0"
+textColor = "#241D1A"
+linkColor = "#AE3821"
+linkUnderline = true
+borderColor = "#DDD2C5"
+
+# Poster semantic palette (every pair checked >= 4.5:1 WCAG AA)
+redColor = "#AE3821"
+redBackgroundColor = "#F6DFD8"
+redTextColor = "#241D1A"
+orangeColor = "#8A5C16"
+orangeBackgroundColor = "#F6ECD8"
+orangeTextColor = "#241D1A"
+greenColor = "#2B6845"
+greenBackgroundColor = "#E3F0E7"
+greenTextColor = "#241D1A"
+violetColor = "#5A4A8F"
+violetBackgroundColor = "#EAE6F5"
+violetTextColor = "#241D1A"
+blueColor = "#4B5B6E"
+blueBackgroundColor = "#E9EEF2"
+blueTextColor = "#241D1A"
+grayColor = "#61554E"
+grayBackgroundColor = "#EFE7DD"
+grayTextColor = "#241D1A"
+
+# Typography (self-hosted fonts in static/fonts)
+font = "Figtree, sans-serif"
+headingFont = "Young Serif, Georgia, serif"
+baseFontSize = 16
+baseFontWeight = 400
+headingFontSizes = ["3rem", "1.85rem", "1.25rem"]
+headingFontWeights = [400, 400, 400]
+metricValueFontSize = "2.25rem"
+metricValueFontWeight = 700
+
+# Shape and spacing
+baseRadius = "12px"
+buttonRadius = "full"
+paddingTop = "2rem"
+paddingBottom = "3.5rem"
+
+# Dataframe and charts
+dataframeBorderColor = "#DDD2C5"
+dataframeHeaderBackgroundColor = "#F2EAE0"
+dataframeHeaderTextColor = "#241D1A"
+chartCategoricalColors = ["#AE3821", "#2B6845", "#5A4A8F", "#8A5C16", "#3F5C73", "#5D6E2E"]
+
+[[theme.fontFaces]]
+family = "Young Serif"
+url = "app/static/fonts/young-serif.woff2"
+weight = 400
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Figtree"
+url = "app/static/fonts/figtree.woff2"
+weight = "300 900"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Figtree"
+url = "app/static/fonts/figtree-italic.woff2"
+weight = 400
+style = "italic"
+
+[theme.sidebar]
+backgroundColor = "#F2EAE0"
+secondaryBackgroundColor = "#FAF6F0"
+textColor = "#241D1A"
+primaryColor = "#AE3821"
+linkColor = "#AE3821"
+borderColor = "#DDD2C5"
+headingFontSizes = ["1.45rem", "1.15rem", "1rem"]
+paddingTop = "1.5rem"
+paddingBottom = "1.5rem"
+
+[server]
+enableStaticServing = true
+
+[client]
+toolbarMode = "viewer"
