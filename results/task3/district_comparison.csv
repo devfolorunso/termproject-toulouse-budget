@@ -1,21 +1,21 @@
-district,n_projects,requested_eur,total_votes,city_projects,dist_projects,roll_projects,city_eur,dist_eur,roll_eur,delta_eur_strict_vs_city,delta_proj_strict_vs_city,delta_eur_roll_vs_city
-1 - Capitole / Arnaud Bernard / Carmes,10,565000.0,1735,5,8,9,440000.0,390000.0,465000.0,-50000.0,3,25000.0
-3 - Les Chalets / Bayard / Belfort / Saint Aubin / Dupuy,10,703240.0,1664,6,6,7,560000.0,400000.0,600000.0,-160000.0,0,40000.0
-12 - Pont des Demoiselles / Ormeau / Montaudran / La Terrasse / Malepère,10,736000.0,1571,5,6,6,381000.0,391000.0,391000.0,10000.0,1,10000.0
-9 - Trois Cocus / Borderouge / Croix-Daurade / Paléficat / Grand Selve,10,1019500.0,1567,5,4,6,877000.0,372500.0,664500.0,-504500.0,-1,-212500.0
-8 - Minimes / Barrière de Paris / Ponts-Jumeaux / La Vache / Raisins / Fondeyre,10,1026000.0,1458,7,5,6,791000.0,396000.0,496000.0,-395000.0,-2,-295000.0
-5 - Saint-Michel / Saint-Agne / Empalot / Le Busca / Ile du Ramier / Monplaisir,9,975000.0,1451,5,5,5,565000.0,365000.0,365000.0,-200000.0,0,-200000.0
-13 - Rangueil / Sauzelong / Jules-Julien / Pech-David / Pouvourville,8,990000.0,1430,5,2,3,760000.0,400000.0,410000.0,-360000.0,-3,-350000.0
-19 - Casselardit / Fontaine-Bayonne / Cartoucherie,9,1040000.0,1296,6,4,4,720000.0,390000.0,390000.0,-330000.0,-2,-330000.0
-11 - Bonhoure / Guilheméry / Château de l'Hers / Limayrac / Côte Pavée,10,868200.0,1251,4,5,5,351000.0,391000.0,391000.0,40000.0,1,40000.0
-10 - Jolimont / Soupetard / Roseraie / Gloire / Gramont / Amouroux,9,921000.0,1105,4,6,6,561000.0,381000.0,381000.0,-180000.0,2,-180000.0
-6 - Saint-Cyprien,9,929410.0,1005,3,6,6,508000.0,279410.0,279410.0,-228590.0,3,-228590.0
-14 - Saint-Simon / Lafourguette / Oncopole-Campus Santé du Futur,10,911000.0,907,4,5,5,606000.0,396000.0,396000.0,-210000.0,1,-210000.0
-16 - Fontaine-Lestang / Arènes / Bagatelle / Papus / Tabar / Bordelongue / Mermoz / La Faourette,10,1236000.0,904,3,5,5,405000.0,381000.0,381000.0,-24000.0,2,-24000.0
-7 - Sept Deniers / Ginestous-Sesquières / Lalande,10,449500.0,880,4,9,9,141000.0,216000.0,216000.0,75000.0,5,75000.0
-20 - Arènes Romaines / Ancely / Saint-Martin du Touch / Purpan,9,411000.0,877,3,8,8,120000.0,381000.0,381000.0,261000.0,5,261000.0
-18 - Lardenne / Pradettes / Basso-Cambo,9,740000.0,683,1,7,7,200000.0,295000.0,295000.0,95000.0,6,95000.0
-15 - Croix de Pierre / Route d'Espagne,10,1116000.0,613,1,5,5,1000.0,381000.0,381000.0,380000.0,4,380000.0
-2 - Amidonniers / Compans-Caffarelli / Brouardel,7,680000.0,597,1,5,5,13000.0,331000.0,331000.0,318000.0,4,318000.0
-4 - Lapujade / Bonnefoy / Périole / Marengo / La Colonne,6,783000.0,519,0,4,4,0.0,383000.0,383000.0,383000.0,4,383000.0
-17 - Mirail-Université / Reynerie / Bellefontaine,8,738000.0,267,0,2,3,0.0,400000.0,403000.0,400000.0,2,403000.0
+district_number,district,n_projects,requested_eur,total_votes,city_projects,top1_projects,dist_projects,roll_projects,city_eur,top1_eur,dist_eur,roll_eur,delta_eur_top1_vs_city,delta_eur_strict_vs_city
+1,1 - Capitole / Arnaud Bernard / Carmes,10,565000.0,1735,5,5,8,9,440000.0,440000.0,390000.0,465000.0,0.0,-50000.0
+3,3 - Les Chalets / Bayard / Belfort / Saint Aubin / Dupuy,10,703240.0,1664,6,6,6,7,560000.0,560000.0,400000.0,600000.0,0.0,-160000.0
+12,12 - Pont des Demoiselles / Ormeau / Montaudran / La Terrasse / Malepère,10,736000.0,1571,5,5,6,6,381000.0,381000.0,391000.0,391000.0,0.0,10000.0
+9,9 - Trois Cocus / Borderouge / Croix-Daurade / Paléficat / Grand Selve,10,1019500.0,1567,5,6,4,6,877000.0,878000.0,372500.0,664500.0,1000.0,-504500.0
+8,8 - Minimes / Barrière de Paris / Ponts-Jumeaux / La Vache / Raisins / Fondeyre,10,1026000.0,1458,7,7,5,6,791000.0,791000.0,396000.0,496000.0,0.0,-395000.0
+5,5 - Saint-Michel / Saint-Agne / Empalot / Le Busca / Ile du Ramier / Monplaisir,9,975000.0,1451,5,5,5,5,565000.0,565000.0,365000.0,365000.0,0.0,-200000.0
+13,13 - Rangueil / Sauzelong / Jules-Julien / Pech-David / Pouvourville,8,990000.0,1430,5,4,2,3,760000.0,660000.0,400000.0,410000.0,-100000.0,-360000.0
+19,19 - Casselardit / Fontaine-Bayonne / Cartoucherie,9,1040000.0,1296,6,5,4,4,720000.0,620000.0,390000.0,390000.0,-100000.0,-330000.0
+11,11 - Bonhoure / Guilheméry / Château de l'Hers / Limayrac / Côte Pavée,10,868200.0,1251,4,4,5,5,351000.0,351000.0,391000.0,391000.0,0.0,40000.0
+10,10 - Jolimont / Soupetard / Roseraie / Gloire / Gramont / Amouroux,9,921000.0,1105,4,4,6,6,561000.0,561000.0,381000.0,381000.0,0.0,-180000.0
+6,6 - Saint-Cyprien,9,929410.0,1005,3,3,6,6,508000.0,508000.0,279410.0,279410.0,0.0,-228590.0
+14,14 - Saint-Simon / Lafourguette / Oncopole-Campus Santé du Futur,10,911000.0,907,4,4,5,5,606000.0,606000.0,396000.0,396000.0,0.0,-210000.0
+16,16 - Fontaine-Lestang / Arènes / Bagatelle / Papus / Tabar / Bordelongue / Mermoz / La Faourette,10,1236000.0,904,3,1,5,5,405000.0,250000.0,381000.0,381000.0,-155000.0,-24000.0
+7,7 - Sept Deniers / Ginestous-Sesquières / Lalande,10,449500.0,880,4,5,9,9,141000.0,145000.0,216000.0,216000.0,4000.0,75000.0
+20,20 - Arènes Romaines / Ancely / Saint-Martin du Touch / Purpan,9,411000.0,877,3,3,8,8,120000.0,120000.0,381000.0,381000.0,0.0,261000.0
+18,18 - Lardenne / Pradettes / Basso-Cambo,9,740000.0,683,1,1,7,7,200000.0,200000.0,295000.0,295000.0,0.0,95000.0
+15,15 - Croix de Pierre / Route d'Espagne,10,1116000.0,613,1,1,5,5,1000.0,1000.0,381000.0,381000.0,0.0,380000.0
+2,2 - Amidonniers / Compans-Caffarelli / Brouardel,7,680000.0,597,1,1,5,5,13000.0,13000.0,331000.0,331000.0,0.0,318000.0
+4,4 - Lapujade / Bonnefoy / Périole / Marengo / La Colonne,6,783000.0,519,0,1,4,4,0.0,100000.0,383000.0,383000.0,100000.0,383000.0
+17,17 - Mirail-Université / Reynerie / Bellefontaine,8,738000.0,267,0,1,2,3,0.0,250000.0,400000.0,403000.0,250000.0,400000.0
