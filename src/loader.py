@@ -4,7 +4,7 @@ import pandas as pd
 
 
 def load_pb_file(
-    filepath: str | Path = "data/France_Toulouse_2024.pb",
+    filepath: str | Path = Path(__file__).resolve().parents[1] / "data" / "raw" / "France_Toulouse_2024.pb",
 ) -> tuple[dict, pd.DataFrame, pd.DataFrame]:
     """Carga un archivo .pb de Pabulib y devuelve (meta, projects_df, votes_df)."""
     lines = Path(filepath).read_text(encoding="utf-8").splitlines()

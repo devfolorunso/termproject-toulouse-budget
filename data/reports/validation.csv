@@ -1,0 +1,18 @@
+Check,Failures,Example IDs or totals,Passed
+Project ID present,0,,True
+Project ID unique,0,,True
+Voter ID present,0,,True
+Voter ID unique,0,,True
+Project labels complete,0,,True
+Valid district number and name,0,,True
+One label per district number,0,,True
+Finite nonnegative cost,0,,True
+Whole approval count within bounds,0,,True
+Ballot size within limits,0,,True
+No repeated choices,0,,True
+No empty choices,0,,True
+All selected projects exist,0,,True
+Reported score matches recount,0,,True
+Project count,0,,True
+Ballot count,0,,True
+Total approvals,0,,True
