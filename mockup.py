@@ -31,6 +31,7 @@ st.set_page_config(
     page_icon=":material/location_city:",
     layout="wide",
 )
+st.logo(str(ROOT / "static" / "miage_logo.png"), size="large")
 
 # ---------------- Poster palette (Toulouse, "La Ville Rose") ----------------
 # One-line definition of quality:
@@ -69,6 +70,9 @@ THEME_COLORS = [FOREST, TERRACOTTA, PLUM, OCHRE, SLATE, MOSS]
 
 SKYLINE_B64 = base64.b64encode(
     (ROOT / "static" / "toulouse-skyline.svg").read_bytes()
+).decode("ascii")
+MIAGE_LOGO_B64 = base64.b64encode(
+    (ROOT / "static" / "miage_logo.png").read_bytes()
 ).decode("ascii")
 
 # Minimal Apple-grade editorial polish & browser surfaces (all core theme colors,
@@ -184,14 +188,70 @@ h2 {{ margin-top: 2.25rem !important; margin-bottom: 0.4rem !important; }}
     pointer-events: none;
     background: url('data:image/svg+xml;base64,{SKYLINE_B64}') right bottom / 100% 215px no-repeat;
 }}
+[data-testid='stLogo'] {{
+    border-radius: 6px;
+}}
 .app-footer {{
-    margin: 2.25rem auto 0;
-    padding-top: 1rem;
-    max-width: 68ch;
-    text-align: center;
-    font-size: 0.875rem;
-    color: {MUTED};
-    line-height: 1.5;
+    margin: 2rem 0 0;
+    background: {TEXT};
+    border-radius: 16px;
+    padding: 1.25rem 1.6rem;
+    color: #E6DDD2;
+    text-align: left;
+}}
+.footer-row {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.15rem 2rem;
+    flex-wrap: wrap;
+}}
+.footer-brand {{
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    flex-shrink: 0;
+}}
+.footer-logo {{
+    width: 54px;
+    height: 54px;
+    border-radius: 8px;
+    object-fit: cover;
+    display: block;
+    flex-shrink: 0;
+}}
+.footer-program {{
+    font-family: 'Young Serif', Georgia, serif;
+    font-size: 1rem;
+    color: {BG};
+    margin: 0 0 0.15rem;
+    line-height: 1.2;
+}}
+.footer-org {{
+    font-size: 0.8rem;
+    color: #C9BEB3;
+    margin: 0;
+    line-height: 1.3;
+}}
+.footer-meta {{
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    max-width: 62ch;
+}}
+.footer-line {{
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: {BG};
+    margin: 0;
+}}
+.footer-line.muted {{
+    font-size: 0.8rem;
+    color: #C9BEB3;
+}}
+.footer-line strong {{
+    color: #F2A795;
+    font-weight: 600;
 }}
 /* Mobile app bottom tab bar (hidden on desktop; pinned to viewport bottom on mobile) */
 .st-key-mobile_bottom_nav {{
@@ -239,6 +299,20 @@ button:focus-visible, [role='radio']:focus-visible, input:focus-visible {{
         height: 118px;
         background-position: right bottom;
         background-size: auto 118px;
+    }}
+    .app-footer {{
+        border-radius: 14px;
+        padding: 1.15rem 1.2rem;
+        text-align: left;
+    }}
+    .footer-row {{
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.85rem;
+    }}
+    .footer-logo {{
+        width: 46px;
+        height: 46px;
     }}
     [data-testid='stMainBlockContainer'] {{
         padding-left: 1rem !important;
@@ -601,12 +675,17 @@ def chapter_nav() -> None:
                 icon=":material/replay:",
             )
     st.html(
-        '<footer class="app-footer">'
-        "Toulouse 2024 Participatory Budget. Data: Pabulib (France_Toulouse_2024.pb), "
-        "INSEE 2024 legal population, and Toulouse Métropole Open Data. "
-        "Team: Folorunso Opeyemi Adesanya, Ignacio Argüelles Muñoz de Burgos, "
-        "Nguyen Hoang Nhan Le, and Gloria Cera."
-        "</footer>"
+        f'<footer class="app-footer">'
+        f'<div class="footer-row">'
+        f'<div class="footer-brand">'
+        f'<img class="footer-logo" src="data:image/png;base64,{MIAGE_LOGO_B64}" width="54" height="54" alt="Université Toulouse 1 Capitole MIAGE">'
+        f'<div><p class="footer-program">Master MIAGE 2IS</p>'
+        f'<p class="footer-org">Université Toulouse Capitole</p></div>'
+        f"</div>"
+        f'<div class="footer-meta">'
+        f'<p class="footer-line"><strong>Team:</strong> Folorunso Opeyemi Adesanya, Ignacio Argüelles Muñoz de Burgos, Nguyen Hoang Nhan Le, Gloria Cera</p>'
+        f'<p class="footer-line muted"><strong>Data:</strong> Pabulib (France_Toulouse_2024.pb), INSEE 2024, Toulouse Métropole Open Data</p>'
+        f"</div></div></footer>"
     )
     with st.container(key="mobile_bottom_nav", horizontal=True):
         for i, (short_label, icon) in enumerate(MOBILE_NAV_TABS):
