@@ -1,0 +1,6 @@
+Method,Projects,Spent (€),Unspent (€),Approvals,Ballots reached,Coverage (%),Districts,Approval gap (%),Objective status,Coverage upper bound (ballots)
+Greedy Approval,72,8000000.0,0.0,14885,6860,94.4904,18,16.9225,Heuristic,
+Greedy Cost-Efficiency,134,7963150.0,36850.0,17891,7150,98.4848,20,0.1451,Heuristic,
+Optimal Knapsack,133,7998150.0,1850.0,17917,7150,98.4848,20,0.0,Proven optimal,
+Maximum Coverage,130,7991650.0,8350.0,16420,7250,99.8623,20,8.3552,"Feasible, unproven",7260
+District-First Greedy,72,8000000.0,0.0,14765,6855,94.4215,20,17.5922,Heuristic,
