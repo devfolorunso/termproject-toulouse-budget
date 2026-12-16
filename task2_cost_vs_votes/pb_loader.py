@@ -11,8 +11,7 @@ from pathlib import Path
 import pandas as pd
 
 # Path to the dataset, relative to the repository root
-DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "France_Toulouse_2024.pb"
-
+DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "raw" / "France_Toulouse_2024.pb"
 
 def load_pb(path=DATA_PATH):
     """Return (meta, projects, votes).
