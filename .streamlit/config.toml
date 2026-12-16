@@ -83,4 +83,4 @@ paddingBottom = "1.5rem"
 enableStaticServing = true
 
 [client]
-toolbarMode = "viewer"
+toolbarMode = "minimal"

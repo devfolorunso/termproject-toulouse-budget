@@ -1,0 +1,16 @@
+.git
+.gitignore
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+*.ipynb
+.ipynb_checkpoints
+results/
+task1_results/
+data/raw/
+data/reports/
+allocation.py
+get_dataset.py
+README.md
